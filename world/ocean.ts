@@ -1,0 +1,96 @@
+import { CanvasTexture, Mesh, PlaneGeometry, ShaderMaterial } from 'three'
+import type { V } from './batch.ts'
+
+// Paint the distance bands once. Each water fragment then takes a single lookup,
+// independent of how many islands or shoreline segments the repository has.
+function shoals(shores: V[][]) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1536
+  const pen = canvas.getContext('2d')!
+  pen.fillStyle = 'black'
+  pen.fillRect(0,0,1536,1536)
+  pen.translate(768,768)
+  pen.scale(16,16)
+  pen.beginPath()
+  for (const shore of shores) {
+    pen.moveTo(shore[0][0],shore[0][2])
+    for (const [x,,z] of shore) pen.lineTo(x,z)
+    pen.closePath()
+  }
+  pen.lineJoin = 'round'
+  for (let i=64; i>=1; i--) {
+    const g = 256-4*i
+    pen.strokeStyle = 'rgb(' + g + ',' + g + ',' + g + ')'
+    pen.lineWidth = i * 0.09375
+    pen.stroke()
+  }
+  pen.fillStyle = 'white'
+  pen.fill()
+  const map = new CanvasTexture(canvas)
+  map.flipY = false
+  return map
+}
+
+export function ocean(shores: V[][]) {
+  const reef = shoals(shores)
+  const uniforms = { reef: { value: reef }, time: { value: 0 }, night: { value: 0 } }
+  const surface = new ShaderMaterial({
+    uniforms,
+    vertexShader: `
+      varying vec2 sea;
+      varying vec2 screen;
+      void main() {
+        sea = (modelMatrix * vec4(position,1.)).xz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+        screen = gl_Position.xy;
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D reef;
+      uniform float time, night;
+      varying vec2 sea;
+      varying vec2 screen;
+      float hash(vec2 p) {
+        vec3 q = fract(p.xyx * vec3(0.1031,0.1030,0.0973));
+        q += dot(q, q.yzx + 33.33);
+        return fract((q.x+q.y)*q.z);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+                   mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+      }
+      void main() {
+        float t = time * 0.42;
+        vec2 p = mat2(.89,.46,-.46,.89)*sea;
+        float swell = noise(sea*0.24 + t*0.14);
+        float ripples = noise(p*vec2(1.3,5.) + vec2(t*0.34,t));
+        float cloud = noise(sea*0.071 + vec2(0.,t*0.1));
+        float shoal = texture2D(reef,sea/96.+0.5).r;
+        float coast = shoal + 0.038*(ripples-0.5);
+        float surf = 0.84 + 0.07*sin(t*2.7+3.*swell);
+        float foam = smoothstep(surf-0.013,surf,coast) * (1.-smoothstep(surf+0.025,surf+0.064,coast));
+        foam += smoothstep(.956,1.,coast);
+        float lagoon = smoothstep(0.,0.92,coast + 0.18*(swell-0.5));
+        vec3 deep = mix(vec3(0.028,0.48,0.74),vec3(0.166,0.782,0.852),
+          clamp(0.45+0.41*screen.y+0.48*(cloud-0.5),0.,1.));
+        vec3 cyan = mix(deep,vec3(0.21,0.899,0.82),lagoon);
+        cyan = mix(cyan,vec3(0.70,0.989,0.84),smoothstep(.61,.98,coast));
+        vec3 blue = mix(vec3(0.028,0.096,0.255),vec3(0.058,0.33,0.487),
+          clamp(0.32+0.32*screen.y+0.31*(cloud-0.5)+lagoon*0.71,0.,1.));
+        vec3 water = mix(cyan,blue,night);
+        water += (0.035*(ripples-0.5)+0.049*(swell-0.5)-0.035*dot(screen,screen)) * (1.-night*0.4);
+        float glare = noise(p*vec2(1.22,13.5)-vec2(0.3*t,t));
+        float sparkle = smoothstep(.82,.98,glare)*smoothstep(.47,.81,ripples);
+        water += mix(vec3(0.15,0.27,0.28),vec3(0.09,0.25,0.37),night)
+          * (sparkle*2.1 + smoothstep(.77,.95,ripples)*0.38);
+        water = mix(water,mix(vec3(.95,1.,1.),vec3(.34,.79,.88),night),clamp(foam,0.,1.)*0.89);
+        gl_FragColor = vec4(water,1.);
+      }
+    `,
+  })
+  const plane = new Mesh(new PlaneGeometry(640,640),surface)
+  plane.rotation.x = -Math.PI/2
+  return { plane, uniforms }
+}
