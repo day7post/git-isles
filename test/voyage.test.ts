@@ -10,7 +10,7 @@ const path = fc.array(component, { minLength: 1, maxLength: 6 }).map(p => p.join
 const entry = fc.tuple(path, fc.integer({ min: 0, max: 2 ** 36 }))
 
 test('wire format is idempotent and removes arbitrary extra fields', () => {
-  fc.assert(fc.property(fc.uniqueArray(entry, { minLength: 1, selector: e => e[0] }), fc.jsonValue(), (files, secret) => {
+  return fc.assert(fc.property(fc.uniqueArray(entry, { minLength: 1, selector: e => e[0] }), fc.jsonValue(), (files, secret) => {
     const data = project(files)
     const clean = readVoyage({ ...data, secret, frames: [{ files, secret }] })
     assert.deepEqual(clean, data)
@@ -20,7 +20,7 @@ test('wire format is idempotent and removes arbitrary extra fields', () => {
 })
 
 test('unsafe components fail in any position, duplicate keys fail even at size zero', () => {
-  fc.assert(fc.property(entry, fc.constantFrom('..', '', '.', '.git', '.env.test', 'secret.pem',
+  return fc.assert(fc.property(entry, fc.constantFrom('..', '', '.', '.git', '.env.test', 'secret.pem',
     'x\\y', 'D:', 'node_modules', 'a\u0000b', '\u202e', '.npmrc', 'a.isles.json'), ([p, size], bad) => {
     for (const s of [bad + '/' + p, p + '/' + bad, p + '/' + bad + '/' + p]) {
       assert.throws(() => readVoyage(project([[s, size]])), /schema/)
@@ -30,7 +30,7 @@ test('unsafe components fail in any position, duplicate keys fail even at size z
 })
 
 test('byte and language labels cover zero, suffixes and every finite admitted size', () => {
-  fc.assert(fc.property(entry, fc.double(), ([p, size]: Entry, x) => {
+  return fc.assert(fc.property(entry, fc.double(), ([p, size]: Entry, x) => {
     assert.equal(safeSize(x), Number.isSafeInteger(x) && x >= 0 && x <= 2 ** 36)
     assert.equal(languages[language(p.toUpperCase())].name, 'TypeScript')
     assert.equal(languages[language(p + '/LICENSE')].name, 'Other')

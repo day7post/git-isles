@@ -14,6 +14,7 @@ export function village(plan: Plan, state: Census, surface: Material, windows: M
     const house = state.houses[lot.index]
     if (!house.floors) continue
     const land = plan.islands[lot.island]
+    const from = b.count, windowStart = glass.count
     const rand = random(land.key + ':' + lot.index)
     const angle = lot.angle + (rand() < 0.46 ? Math.PI / 2 : 0)
     const paint = plaster[Math.floor(rand() * plaster.length)]
@@ -84,6 +85,10 @@ export function village(plan: Plan, state: Census, surface: Material, windows: M
       for (let i = 0; i < 7; i++) {
         b.box(i%2 ? chalk : roof,(i-3)*w/7,0.515,z+0.09,w/7,0.075,0.25)
       }
+    }
+    if (house.changed) {
+      b.rise(from,land.level)
+      glass.rise(windowStart,land.level)
     }
   }
   return [b.mesh(surface), glass.mesh(windows,false)]

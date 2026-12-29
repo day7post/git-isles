@@ -11,7 +11,7 @@ const files = fc.uniqueArray(fc.tuple(path, fc.integer({ min: 0, max: 2 ** 36 })
 const voyage = (a: Entry[], b: Entry[]): Voyage => ({ v: 1, name: 'isles', frames: [{ files: a }, { files: b }] })
 
 test('a path never moves between frames or with a change in input order', () => {
-  fc.assert(fc.property(files, files, fc.constantFrom('', 'src/', 'src/test/', '海港/'), (a, b, scope) => {
+  return fc.assert(fc.property(files, files, fc.constantFrom('', 'src/', 'src/test/', '海港/'), (a, b, scope) => {
     const map = plan(voyage(a, b), scope)
     assert.deepEqual(map, plan(voyage(b.slice().reverse(), a.slice().reverse()), scope))
     const paths = new Set([...a, ...b].map(([p]) => p).filter(p => p.startsWith(scope)))
@@ -25,7 +25,7 @@ test('a path never moves between frames or with a change in input order', () => 
 })
 
 test('the census conserves paths, languages and bytes including zero-length additions', () => {
-  fc.assert(fc.property(files, files, fc.constantFrom('', 'src/', '海港/'), (a, b, scope) => {
+  return fc.assert(fc.property(files, files, fc.constantFrom('', 'src/', '海港/'), (a, b, scope) => {
     const v = voyage(a, b)
     const c = census(plan(v, scope), v.frames[1], v.frames[0])
     const subset = b.filter(([p]) => p.startsWith(scope))
@@ -42,7 +42,7 @@ test('the census conserves paths, languages and bytes including zero-length addi
 })
 
 test('crowded trees remain bounded, every street fits its shore, no two shores meet', () => {
-  fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 120 }), { minLength: 1, maxLength: 30 }), fc.boolean(), (counts, portrait) => {
+  return fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 120 }), { minLength: 1, maxLength: 30 }), fc.boolean(), (counts, portrait) => {
     const files = counts.flatMap((n, i) => Array.from({ length: n }, (_, j): Entry => [i + '/' + j, j]))
     const map = plan(voyage(files, []), '', portrait)
     assert.equal(map.address.size, files.length)

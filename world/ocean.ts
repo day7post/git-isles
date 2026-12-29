@@ -10,7 +10,8 @@ function shoals(shores: V[][]) {
   pen.fillStyle = 'black'
   pen.fillRect(0,0,1536,1536)
   pen.translate(768,768)
-  pen.scale(16,16)
+  const extent = Math.max(32,...shores.flat().map(([x,,z]) => Math.max(Math.abs(x),Math.abs(z))+5))
+  pen.scale(768/extent,768/extent)
   pen.beginPath()
   for (const shore of shores) {
     pen.moveTo(shore[0][0],shore[0][2])
@@ -28,12 +29,12 @@ function shoals(shores: V[][]) {
   pen.fill()
   const map = new CanvasTexture(canvas)
   map.flipY = false
-  return map
+  return { map, extent }
 }
 
 export function ocean(shores: V[][]) {
-  const reef = shoals(shores)
-  const uniforms = { reef: { value: reef }, time: { value: 0 }, night: { value: 0 } }
+  const { map, extent } = shoals(shores)
+  const uniforms = { reef: { value: map }, width: { value: 2*extent }, time: { value: 0 }, night: { value: 0 } }
   const surface = new ShaderMaterial({
     uniforms,
     vertexShader: `
@@ -47,7 +48,7 @@ export function ocean(shores: V[][]) {
     `,
     fragmentShader: `
       uniform sampler2D reef;
-      uniform float time, night;
+      uniform float time, night, width;
       varying vec2 sea;
       varying vec2 screen;
       float hash(vec2 p) {
@@ -67,7 +68,7 @@ export function ocean(shores: V[][]) {
         float swell = noise(sea*0.24 + t*0.14);
         float ripples = noise(p*vec2(1.3,5.) + vec2(t*0.34,t));
         float cloud = noise(sea*0.071 + vec2(0.,t*0.1));
-        float shoal = texture2D(reef,sea/96.+0.5).r;
+        float shoal = texture2D(reef,sea/width+0.5).r;
         float coast = shoal + 0.038*(ripples-0.5);
         float surf = 0.84 + 0.07*sin(t*2.7+3.*swell);
         float foam = smoothstep(surf-0.013,surf,coast) * (1.-smoothstep(surf+0.025,surf+0.064,coast));

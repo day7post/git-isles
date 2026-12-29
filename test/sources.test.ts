@@ -6,7 +6,7 @@ import { zip } from '../sources/zip.ts'
 
 const word = fc.stringMatching(/^[A-Za-z0-9][A-Za-z0-9-]{0,18}$/)
 test('remote imports accept only owner/repo and links cannot leave github.com', () => {
-  fc.assert(fc.property(word, word, fc.string(), (owner, name, noise) => {
+  return fc.assert(fc.property(word, word, fc.string(), (owner, name, noise) => {
     const slug = owner + '/' + name
     assert.equal(repoName('https://github.com/'+slug+'.git/'), slug)
     for (const input of ['https://github.com.evil/'+slug,slug+'/..',slug+'?x='+noise,slug+'#'+noise,'user/..']) {
@@ -20,7 +20,7 @@ test('remote imports accept only owner/repo and links cannot leave github.com', 
 })
 
 test('truncated data fails atomically, only blob metadata survives', () => {
-  fc.assert(fc.property(word,fc.nat(), (path,size) => {
+  return fc.assert(fc.property(word,fc.nat(), (path,size) => {
     const tree = ['blob','commit','tree'].map(type => ({ path, size, type }))
     assert.throws(() => entries({ truncated: true, tree }), /truncated/)
     assert.deepEqual(entries({ truncated: false, tree }), [[path,size]])
@@ -28,7 +28,7 @@ test('truncated data fails atomically, only blob metadata survives', () => {
 })
 
 test('sampling follows only first parents and terminates on a cycle or missing parent', () => {
-  fc.assert(fc.property(fc.integer({ min: 1, max: 100 }), fc.boolean(), (n,cycle) => {
+  return fc.assert(fc.property(fc.integer({ min: 1, max: 100 }), fc.boolean(), (n,cycle) => {
     const id = (i: number) => i.toString(16).padStart(40,'0')
     const log = Array.from({ length: n }, (_,i) => ({
       sha: id(i), parents: [{sha: id(cycle ? (i+1)%n : i+1)}, {sha: id(n+3)}],

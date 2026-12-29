@@ -4,7 +4,7 @@ import * as fc from 'fast-check'
 import { samples } from '../tools/snapshot.mjs'
 
 test('first-parent sample indices are strictly increasing and include the tip', () => {
-  fc.assert(fc.property(fc.integer({ min: 1, max: 10 ** 7 }), fc.integer({ min: 1, max: 64 }), (n, k) => {
+  return fc.assert(fc.property(fc.integer({ min: 1, max: 10 ** 7 }), fc.integer({ min: 1, max: 64 }), (n, k) => {
     const ids = samples(n, k)
     assert.equal(ids.length, Math.min(n, k))
     assert.equal(ids.at(-1), n - 1)
