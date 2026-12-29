@@ -1,0 +1,32 @@
+{
+  "name": "git-isles",
+  "description": "Turn a repository into a miniature archipelago and sail through its history.",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node tools/build.mjs --serve",
+    "build": "node tools/build.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.*",
+    "bench": "node tools/bench.mjs",
+    "smoke": "node test/browser.mjs",
+    "snapshot": "node tools/snapshot.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "6.0.1",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/three": "0.188.0",
+    "esbuild": "0.28.2",
+    "fast-check": "5.0.1",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2"
+  }
+}

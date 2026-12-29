@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.isles.json
+.env*
+.DS_Store
+Thumbs.db
