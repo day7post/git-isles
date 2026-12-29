@@ -63,16 +63,16 @@ export function windmill(b: Batch, material: Material, isle: Island) {
 export function dock(b: Batch, isle: Island, angle: number) {
   const { x,z,radius,level } = isle
   b.at(x,0,z,angle)
-  const base = radius - 1.47
-  const drift = radius - 0.56
+  const base = radius - 0.98
+  const drift = radius - 0.015
   for (let i=0; i<8; i++) {
     const height = 0.31 + (level-0.31)*(8-i)/8
-    b.box('#d6b288',0,height-0.24,base+i*0.118,0.68,0.24,0.15)
+    b.box('#e7c69e',0,0.15,base+i*0.13,0.68,height-0.103,0.15)
   }
-  for (let i=0; i<13; i++) b.box(i%2 ? '#db9152' : '#f0b26c',0,0.21,drift+i*0.156,0.73,0.114,0.142)
+  for (let i=0; i<13; i++) b.box(i%2 ? '#db9152' : '#f0b26c',0,0.21,drift+i*0.116,0.73,0.114,0.108)
   for (const side of [-1,1]) for (const i of [1,6,11]) {
-    b.taper(wood,0.34*side,-0.1,drift+i*0.156,0.061,0.061,0.62,7)
-    b.taper(milk,0.34*side,0.44,drift+i*0.156,0.064,0.064,0.045,7)
+    b.taper(wood,0.34*side,-0.1,drift+i*0.116,0.061,0.061,0.62,7)
+    b.taper(milk,0.34*side,0.44,drift+i*0.116,0.064,0.064,0.045,7)
   }
   b.box('#a96a35',-0.13,0.33,drift+1.12,0.25,0.26,0.27)
 }

@@ -35,8 +35,19 @@ function streets(count: number, plaza: boolean) {
 }
 
 // Lay out in the camera's ground plane. Advance along a ray past each forbidden disk.
-function anchor(index: number, radius: number, n: number, placed: Island[]) {
+function anchor(index: number, radius: number, n: number, placed: Island[], portrait: boolean) {
   if (!index) return { x: 0, z: 0 }
+  if (portrait) {
+    const side = index % 2 === 1 ? -1 : 1
+    const x = side * (index % 4 < 2 ? -1 : 1) * (n < 4 ? 1.6 : 3.25)
+    let z = 0
+    for (const island of placed) {
+      const p = rotate(island.x,island.z,-BEARING)
+      const square = (radius + island.radius + 1.6) ** 2 - (p.x-x) ** 2
+      if (square > 0) z = Math.max(z, side * p.z + Math.sqrt(square))
+    }
+    return rotate(x,side*z,BEARING)
+  }
   const k = n - 1
   const angle = 2 * Math.PI * (index - 1) / k + (k % 2 ? -0.23 : -0.09)
   const { x, z } = rotate(Math.cos(angle), Math.sin(angle), BEARING)
@@ -51,7 +62,7 @@ function anchor(index: number, radius: number, n: number, placed: Island[]) {
   return { x: d * x, z: d * z }
 }
 
-export function plan(voyage: Voyage, prefix = ''): Plan {
+export function plan(voyage: Voyage, prefix = '', portrait = false): Plan {
   const address = new Map<string, Lot>()
   const islands: Island[] = [], lots: Lot[] = []
   const unique = new Set<string>()
@@ -75,7 +86,7 @@ export function plan(voyage: Voyage, prefix = ''): Plan {
     const seats = streets(count, index < 2)
     const radius = Math.max(index ? 3 : 4.6, ...seats.map(p => Math.hypot(p.x, p.z) + (index ? 2 : 2.47)))
     const level = index === 0 ? 1.35 : 0.65 + rng() * 0.72
-    const p = anchor(index, radius, ranked.length, islands)
+    const p = anchor(index, radius, ranked.length, islands, portrait)
     const angle = (rng() - 0.5) * 0.65
     const island: Island = { ...p, key, radius, level, index, lots: [] }
     islands.push(island)

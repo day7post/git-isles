@@ -42,9 +42,9 @@ test('the census conserves paths, languages and bytes including zero-length addi
 })
 
 test('crowded trees remain bounded, every street fits its shore, no two shores meet', () => {
-  fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 120 }), { minLength: 1, maxLength: 30 }), counts => {
+  fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 120 }), { minLength: 1, maxLength: 30 }), fc.boolean(), (counts, portrait) => {
     const files = counts.flatMap((n, i) => Array.from({ length: n }, (_, j): Entry => [i + '/' + j, j]))
-    const map = plan(voyage(files, []))
+    const map = plan(voyage(files, []), '', portrait)
     assert.equal(map.address.size, files.length)
     assert.ok(map.islands.length <= MAX_ISLANDS)
     assert.equal(new Set(map.address.values()).size, map.lots.length)
