@@ -212,6 +212,8 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
     beacon.material.opacity = dark*0.87
     beam.rotation.y = 0.99 + elapsed*0.44
     beam.material.uniforms.level.value = dark
+    sea.plane.position.set(camera.view.x,0,camera.view.z)
+    sea.plane.scale.setScalar(Math.max(1,(camera.width/camera.scale+camera.view.span/Math.sin(camera.view.pitch)+12)/640))
     sea.uniforms.time.value = elapsed
     sea.uniforms.night.value = dark
     fan?.rotateY(step*0.66)

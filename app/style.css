@@ -69,23 +69,24 @@ u { display:inline-block; width:10px; height:10px; border-radius:4px; flex:none 
 #controls { right:var(--pad); display:grid; justify-items:center; gap:9px }
 #controls .paper { padding:2px; border-radius:15px; display:grid; justify-items:center; align-items:center }
 #controls .bearing { width:50px; height:50px; padding:0; border-radius:50%; margin-bottom:4px }
-#needle { width:45px; height:45px; border:1px solid #d4deda; border-radius:50% }
+#needle { transform-origin:50% 50% }
+.bearing svg { width:45px; height:45px; border:1px solid #d4deda; border-radius:50% }
 #controls i { height:1px; width:26px; background:var(--line) }
-#timeline { display:flex; align-items:center; width:clamp(448px,40vw,590px); gap:16px; left:50%; transform:translateX(-50%); padding:14px 16px }
+#timeline { display:flex; align-items:center; width:clamp(448px,40vw,590px); gap:16px; left:50%; transform:translateX(-50%); padding:10px 16px }
 #timeline.single { padding:0 20px; width:auto }
 #timeline.single button { height:50px }
 #play { display:flex }
 #play button { width:44px; height:44px; color:white; background:var(--coral); border-radius:50% }
 #play button:hover { background:#d73c17 }
 #play .icon { width:19px; height:19px }
-.track { flex:1; min-width:0; display:flex; flex-direction:column; gap:5px }
+.track { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; container-type:inline-size }
 .date,.date small,.skip { display:flex; align-items:center }
 .date { gap:9px; font-size:13px; font-variant-numeric:tabular-nums; justify-content:space-between; white-space:nowrap }
 .date strong { font-weight:800 }
 .date small { font-family:ui-monospace,Consolas,monospace; margin-right:auto; gap:3px; font-size:12px }
 .date .icon { width:15px; height:15px }
 .date span { font-size:12px; color:var(--muted) }
-#scrub { width:100%; margin:0; height:20px; cursor:pointer; background:transparent; appearance:none }
+#scrub { width:100%; margin:0; height:24px; cursor:pointer; background:transparent; appearance:none }
 #scrub::-webkit-slider-runnable-track { height:6px; border-radius:3px; background:repeating-linear-gradient(to right,#ffffff91 0 2px,transparent 2px var(--unit)),linear-gradient(to right,var(--coral) var(--progress),#cfddde var(--progress)) }
 #scrub::-webkit-slider-thumb { appearance:none; width:16px; height:16px; border-radius:50%; background:var(--coral); margin-top:-5px; border:2px solid var(--paper); box-shadow:0 1px 4px #461c0c45 }
 #scrub::-moz-range-track { height:6px; border-radius:3px; background:linear-gradient(to right,var(--coral) var(--progress),#cfddde var(--progress)) }
@@ -134,7 +135,7 @@ body.night .pin { background:#163049; border-color:#5f99ad }
   #controls { bottom:calc(var(--bottom) + 78px); gap:6px }
   #controls button { width:36px; height:36px }
   #controls .bearing { width:42px; height:42px }
-  #needle { width:37px; height:37px }
+  .bearing svg { width:37px; height:37px }
   #controls>.paper:last-child { display:none }
   #timeline { padding:9px 11px; gap:11px; width:min(450px,100vw - 24px); border-radius:17px }
   #play button { width:38px; height:38px }
@@ -250,3 +251,22 @@ footer .icon { width:16px }
 .result strong { color:var(--ocean); width:16px }
 @media(max-width:1100px) { .date span { display:none } }
 @media(max-width:700px) { .date b { max-width:80px; overflow:hidden; text-overflow:ellipsis } }
+
+#controls .bearing { overflow:hidden }
+.date { min-height:24px }
+.date b { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+@container (max-width:330px) { .date span { display:none } }
+@media(max-height:465px) {
+  #timeline { padding:4px 10px; gap:10px; width:min(325px,66vw); height:47px; bottom:8px }
+  .date b,.date small,.date span,.skip { display:none }
+  .date strong { font-size:11px }
+  .track { flex-direction:row; align-items:center; gap:12px }
+  #scrub { flex:1; min-width:0 }
+  #play button { width:34px; height:34px }
+  #controls { bottom:8px }
+  header { top:8px }
+}
+@media(max-width:375px) and (orientation:portrait) {
+  #controls>.paper:not(.bearing) { display:none }
+  #controls { bottom:calc(var(--bottom) + 70px); right:7px }
+}

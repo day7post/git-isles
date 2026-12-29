@@ -18,7 +18,7 @@ export function shell(name: string, prefix: string, night: boolean) {
       <div id="brand" class="paper">
         <button data-action="home" class="wordmark" title="${t('回到全景','Reset view')}">${LOGO}GitIsles</button>
         <i></i>
-        <button id="repo" data-action="open" aria-label="${t('打开项目','Open repository')}">
+        <button id="repo" data-action="open" aria-haspopup="dialog" title="${t('打开项目','Open repository')}">
           <b dir="auto">${owner}${repo}</b>${icon('down')}
         </button>
       </div>
@@ -37,10 +37,10 @@ export function shell(name: string, prefix: string, night: boolean) {
     <section id="timeline" class="paper"></section>
     <div id="controls">
       <button class="paper bearing" data-action="reset" title="${t('重置视角','Reset view')}">
-        <svg id="needle" viewBox="0 0 48 48" aria-hidden="true">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><g id="needle">
           <path fill="#ed5635" d="M24 8 17 25 24 22 31 25Z"/>
           <path fill="#1c4057" d="M24 40 17 23 24 26 31 23Z"/>
-        </svg>
+        </g></svg>
       </button>
       <div class="paper">
         ${btn('in','plus',t('放大','Zoom in'))}<i></i>${btn('out','minus',t('缩小','Zoom out'))}

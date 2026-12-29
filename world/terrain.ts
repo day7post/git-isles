@@ -27,7 +27,7 @@ function tree(b: Batch, x: number, z: number, h: number, k: number) {
   }
 }
 
-function terrain(b: Batch, isle: Island) {
+function terrain(b: Batch, isle: Island, dense: boolean) {
   const { x,z,radius:r,level:y,index } = isle
   const rng = random('shore-' + isle.key)
   const n = 38
@@ -69,7 +69,7 @@ function terrain(b: Batch, isle: Island) {
     if (rng() < 0.75) tree(b,u,v,0.56+rng()*1.31,rng())
     else b.gem(pick(greens,rng()),u,0.12,v,0.38,0.34,0.34)
   }
-  for (let i=0; i<r*31; i++) {
+  for (let i=0; i<r*(dense ? 10 : 31); i++) {
     const a = rng()*tau, d = (r-1.18)*Math.sqrt(rng())
     const u = d*Math.cos(a), v = d*Math.sin(a)
     const l = 0.038 + rng()*0.088
@@ -94,7 +94,7 @@ function terrain(b: Batch, isle: Island) {
 
 export function landscape(plan: Plan, material: Material, lantern: Material) {
   const b = new Batch(), bulb = new Batch()
-  const shores = plan.islands.map(isle => terrain(b,isle))
+  const shores = plan.islands.map(isle => terrain(b,isle,plan.lots.length>120))
   lighthouse(b,bulb,plan.islands[0])
   const fan = plan.islands[1] ? windmill(b,material,plan.islands[1]) : null
   return { shores, fan, land: b.mesh(material), bulb: bulb.mesh(lantern,false) }

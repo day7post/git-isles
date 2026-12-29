@@ -33,8 +33,8 @@ export class Camera {
     this.width = width
     this.height = height
     this.home = frameIslands(islands,width/height)
+    if (height < 480) this.home.span *= 1.14
     this.target = { ...this.home }
-    this.revision++
     this.update(1,true)
   }
 
@@ -89,9 +89,12 @@ export class Camera {
     lens.right = -lens.left
     lens.top = half
     lens.bottom = -half
+    // The lowest screen ray still has to start above the water at minimum pitch.
+    const distance = Math.max(126, half/Math.tan(p.pitch)+32)
+    lens.far = 2*distance+64
     lens.updateProjectionMatrix()
-    const dx = 126*Math.cos(p.pitch)
-    lens.position.set(p.x+dx*Math.sin(p.yaw),1+126*Math.sin(p.pitch),p.z+dx*Math.cos(p.yaw))
+    const dx = distance*Math.cos(p.pitch)
+    lens.position.set(p.x+dx*Math.sin(p.yaw),1+distance*Math.sin(p.pitch),p.z+dx*Math.cos(p.yaw))
     lens.lookAt(p.x,1,p.z)
     lens.updateMatrixWorld()
   }

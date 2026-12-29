@@ -28,6 +28,7 @@ export function menu(night: boolean, motion: boolean, labels: boolean) {
     ${btn('open','folder',t('打开项目','Open repository'),true)}
     ${btn('camera','camera',t('保存明信片','Save postcard'),true)}
     ${btn('snapshot','download',t('导出项目快照','Export project data'),true)}
+    ${location.protocol === 'https:' ? `<a href="./" download="GitIsles.html">${icon('download')}${t('下载离线版','Download offline app')}</a>` : ''}
     ${btn('types','list',t('按文件类型浏览','Browse by file type'),true)}
     <hr>
     ${btn('night',night?'sun':'moon',night?t('切换到白天','Switch to day'):t('切换到夜晚','Switch to night'),true)}

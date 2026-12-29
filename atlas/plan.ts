@@ -50,7 +50,8 @@ function anchor(index: number, radius: number, n: number, placed: Island[], port
     return rotate(x,side*z,BEARING)
   }
   const k = n - 1
-  const angle = 2 * Math.PI * (index - 1) / k + (k % 2 ? -0.23 : -0.09)
+  const phase = k % 4 === 0 ? -Math.PI/k+0.035 : k%2 ? -0.23 : -0.09
+  const angle = 2 * Math.PI * (index - 1) / k + phase
   const { x, z } = rotate(Math.cos(angle), Math.sin(angle), BEARING)
   let d = 0
   for (const other of placed) {

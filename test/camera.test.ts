@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as fc from 'fast-check'
 import { Camera } from '../world/camera.ts'
+import { Raycaster, Vector2 } from 'three'
 import { pick } from '../world/input.ts'
 import { census, plan } from '../atlas/plan.ts'
 import { roofline } from '../world/houses.ts'
@@ -37,5 +38,23 @@ test('spinning and zooming cannot invert the map or detach a roof from its hit a
     const { x,y } = cam.project(p.x,map.islands[0].level+roofline(1),p.z)
     assert.ok(cam.view.pitch > 0 && cam.view.pitch < Math.PI/2 && cam.view.span >= 3.2)
     assert.equal(pick(cam,map,state,x,y)?.lot,0)
+  }))
+})
+
+test('all screen corners still intersect water between clipping planes at extreme zoom', () => {
+  const files = Array.from({length:480},(_,i):[string,number]=>[i%12+'/'+i,1])
+  const large = plan({...data,frames:[{files}]},'',true)
+  return fc.assert(fc.property(size,size,pos,pos,(w,h,dx,dy)=>{
+    const cam = new Camera()
+    cam.resize(w,h,large.islands)
+    cam.zoom(1e5)
+    cam.orbit(dx,dy)
+    cam.update(1)
+    const rc = new Raycaster()
+    for (const x of [-1,1]) for (const y of [-1,1]) {
+      rc.setFromCamera(new Vector2(x,y),cam.lens)
+      const d = -rc.ray.origin.y/rc.ray.direction.y
+      assert.ok(d>cam.lens.near && d<cam.lens.far)
+    }
   }))
 })
