@@ -1,6 +1,7 @@
 import { Group, type Material } from 'three'
 import { Batch, type V } from './batch.ts'
 import { BEARING, rotate, type Plan } from '../atlas/plan.ts'
+import { balloon } from './balloon.ts'
 
 const sail = '#fff8e1', oak = '#7f4730', red = '#ff4a21'
 function sloop(material: Material, accent: string) {
@@ -49,10 +50,10 @@ export function traffic(plan: Plan, material: Material, reach: number) {
       if (Math.abs(q)<clear) d = Math.max(d, island.x*dir.x+island.z*dir.z+Math.sqrt(clear**2-q**2))
     }
     boat.position.set(dir.x*d,0,dir.z*d)
-    boat.scale.setScalar(i === 2 ? 0.64 : 0.86)
+    boat.scale.setScalar(i === 2 ? 0.74 : 1.02)
     return (t: number) => {
       boat.position.y = Math.sin(t*1.5+i)*0.035
-      boat.rotation.set(0.035*Math.sin(t+i),angle+2.11+0.18*Math.sin(t*0.36),0.05*Math.cos(t*2+i))
+      boat.rotation.set(0.035*Math.sin(t+i),BEARING+(i%2 ? -1.12 : 1.22)+0.18*Math.sin(t*0.36),0.05*Math.cos(t*2+i))
     }
   })
 
@@ -71,7 +72,16 @@ export function traffic(plan: Plan, material: Material, reach: number) {
     group.add(bird)
     return bird
   })
-  function animate(t: number) {
+  const globe = balloon(material)
+  const left = Math.min(...plan.islands.map(i=>rotate(i.x,i.z,-BEARING).x-i.radius))
+  const position = rotate(left-1.12,-2.75,BEARING)
+  group.add(globe)
+  function animate(t: number, aspect: number) {
+    globe.visible = aspect > 1.23 && plan.islands.length > 2
+    const s = Math.min(1.52,reach*0.087)
+    globe.scale.setScalar(s)
+    globe.rotation.set(0.041*Math.sin(t*0.4),0.12*t,0.045*Math.cos(t*0.52))
+    globe.position.set(position.x+0.72*Math.sin(t*0.22),3.42+0.35*Math.cos(t*0.47),position.z)
     for (const sway of routes) sway(t)
     for (let i=0; i<flock.length; i++) {
       const a = 2.57+t*0.128-i*0.137

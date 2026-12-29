@@ -1,4 +1,4 @@
-import { CanvasTexture, Mesh, PlaneGeometry, ShaderMaterial } from 'three'
+import { CanvasTexture, Mesh, PlaneGeometry, ShaderMaterial, type Texture } from 'three'
 import type { V } from './batch.ts'
 
 // Paint the distance bands once. Each water fragment then takes a single lookup,
@@ -32,9 +32,10 @@ function shoals(shores: V[][]) {
   return { map, extent }
 }
 
-export function ocean(shores: V[][]) {
+export function ocean(shores: V[][], mirror: Texture) {
   const { map, extent } = shoals(shores)
-  const uniforms = { reef: { value: map }, width: { value: 2*extent }, time: { value: 0 }, night: { value: 0 } }
+  const uniforms = { mirror: { value: mirror }, reef: { value: map }, width: { value: 2*extent },
+    time: { value: 0 }, night: { value: 0 } }
   const surface = new ShaderMaterial({
     uniforms,
     vertexShader: `
@@ -47,7 +48,7 @@ export function ocean(shores: V[][]) {
       }
     `,
     fragmentShader: `
-      uniform sampler2D reef;
+      uniform sampler2D reef, mirror;
       uniform float time, night, width;
       varying vec2 sea;
       varying vec2 screen;
@@ -69,12 +70,12 @@ export function ocean(shores: V[][]) {
         float ripples = noise(p*vec2(1.3,5.) + vec2(t*0.34,t));
         float cloud = noise(sea*0.071 + vec2(0.,t*0.1));
         float shoal = texture2D(reef,sea/width+0.5).r;
-        float coast = shoal + 0.038*(ripples-0.5);
-        float surf = 0.84 + 0.07*sin(t*2.7+3.*swell);
+        float coast = shoal + (0.062+0.015*swell)*(ripples-0.5);
+        float surf = 0.865 + 0.056*sin(t*2.7+3.*swell);
         float foam = smoothstep(surf-0.013,surf,coast) * (1.-smoothstep(surf+0.025,surf+0.064,coast));
         foam += smoothstep(.956,1.,coast);
         float lagoon = smoothstep(0.,0.92,coast + 0.18*(swell-0.5));
-        vec3 deep = mix(vec3(0.028,0.48,0.74),vec3(0.166,0.782,0.852),
+        vec3 deep = mix(vec3(0.028,0.431,0.708),vec3(0.267,0.824,0.878),
           clamp(0.45+0.41*screen.y+0.48*(cloud-0.5),0.,1.));
         vec3 cyan = mix(deep,vec3(0.21,0.899,0.82),lagoon);
         cyan = mix(cyan,vec3(0.70,0.989,0.84),smoothstep(.61,.98,coast));
@@ -83,9 +84,18 @@ export function ocean(shores: V[][]) {
         vec3 water = mix(cyan,blue,night);
         water += (0.035*(ripples-0.5)+0.049*(swell-0.5)-0.035*dot(screen,screen)) * (1.-night*0.4);
         float glare = noise(p*vec2(1.22,13.5)-vec2(0.3*t,t));
+        vec2 shift = vec2(glare-.5,ripples-.5)*vec2(.014,.026);
+        vec4 shadow = texture2D(mirror,vec2(.5)+screen*vec2(.5,-.5)+shift);
+        vec3 reflection = pow(max(vec3(0.),shadow.rgb),vec3(0.4545));
+        float gloss = (0.19+0.21*night+0.14*ripples) * shadow.a;
+        water = mix(water,reflection,gloss);
+        float sheen = smoothstep(0.1,1.12,screen.y+0.36*screen.x);
+        water += mix(vec3(.42,.47,.35),vec3(.18,.30,.43),night)*sheen*
+          (.35*swell+.39*smoothstep(.46,.9,glare)+.12*cloud);
+        water += vec3(.036,.058,.048)*smoothstep(.74,.96,swell+0.14*ripples)*(1.-night);
         float sparkle = smoothstep(.82,.98,glare)*smoothstep(.47,.81,ripples);
         water += mix(vec3(0.15,0.27,0.28),vec3(0.09,0.25,0.37),night)
-          * (sparkle*2.1 + smoothstep(.77,.95,ripples)*0.38);
+          * (sparkle*1.85 + smoothstep(.8,.95,ripples)*0.31);
         water = mix(water,mix(vec3(.95,1.,1.),vec3(.34,.79,.88),night),clamp(foam,0.,1.)*0.89);
         gl_FragColor = vec4(water,1.);
       }

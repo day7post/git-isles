@@ -1,7 +1,7 @@
 import {
-  Color, DirectionalLight, HemisphereLight, MeshBasicMaterial, MeshLambertMaterial, Scene,
+  Color, DirectionalLight, HemisphereLight, MeshBasicMaterial, MeshLambertMaterial, Scene, WebGLRenderTarget,
   WebGLRenderer, PCFShadowMap, Mesh, PlaneGeometry, ShadowMaterial, RingGeometry, ConeGeometry,
-  AdditiveBlending, ShaderMaterial, DoubleSide, type Object3D,
+  AdditiveBlending, ShaderMaterial, DoubleSide, type Object3D, Sprite, SpriteMaterial, CanvasTexture,
 } from 'three'
 import type { Census, Plan } from '../atlas/plan.ts'
 import { Camera } from './camera.ts'
@@ -17,9 +17,26 @@ export type Hooks = {
   hover: (hit: Hit | null, x: number, y: number) => void
   draw: (camera: Camera) => void
 }
-const day = new Color('#fff9ef'), moon = new Color('#94b4ff')
-const warm = new Color('#fff1d4'), cool = new Color('#85b3ff')
+const day = new Color('#e3f1ff'), moon = new Color('#85acff')
+const warm = new Color('#ffedd2'), cool = new Color('#74afff')
 const pane = new Color('#355061'), gold = new Color('#ffcf72')
+
+function glow() {
+  const image = document.createElement('canvas')
+  image.width = image.height = 96
+  const ctx = image.getContext('2d')!
+  const falloff = ctx.createRadialGradient(48,48,0,48,48,48)
+  for (const [r,a] of [[0,1],[0.13,0.84],[0.34,0.33],[0.6,0.094],[1,0]]) {
+    falloff.addColorStop(r,'rgba(255,255,255,'+a+')')
+  }
+  ctx.fillStyle = falloff
+  ctx.fillRect(0,0,96,96)
+  const mat = new SpriteMaterial({ map:new CanvasTexture(image),blending:AdditiveBlending,
+    color:'#ffb84b',depthWrite:false,transparent:true })
+  const sprite = new Sprite(mat)
+  sprite.scale.setScalar(3.4)
+  return sprite
+}
 
 function lightCone() {
   const material = new ShaderMaterial({
@@ -30,10 +47,10 @@ function lightCone() {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
       }`,
     fragmentShader: `uniform float level; varying float fade;
-      void main() { gl_FragColor = vec4(1.,.84,.46,level*.26*fade*fade); }`,
+      void main() { gl_FragColor = vec4(1.,.79,.39,level*.51*fade); }`,
   })
-  const geometry = new ConeGeometry(1.31,10,24,1,true)
-  geometry.translate(0,-5,0)
+  const geometry = new ConeGeometry(1.64,12,24,1,true)
+  geometry.translate(0,-6,0)
   geometry.rotateX(-Math.PI/2)
   return new Mesh(geometry,material)
 }
@@ -45,15 +62,20 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
     canvas.getContext('webgl2',{ antialias:true, alpha:false, powerPreference:'high-performance' })
   if (!gl) return chart(container,hooks)
   const renderer = new WebGLRenderer({ canvas, context:gl, antialias:true })
+  renderer.info.autoReset = false
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   const scene = new Scene(), camera = new Camera()
-  if (new URLSearchParams(location.search).has('stats')) {
+  let displayed = 0, dirty = true
+  if (params.has('stats')) {
     Object.defineProperty(window,'__THREE_GAME_DIAGNOSTICS__',{ get: () => ({
-      renderer: { ...renderer.info.render,...renderer.info.memory,dpr:renderer.getPixelRatio() }
+      renderer: { ...renderer.info.render,...renderer.info.memory,frame:displayed,dpr:renderer.getPixelRatio() }
     }) })
   }
+  const mirror = new WebGLRenderTarget(1,1)
+  const reflected = camera.lens.clone()
+  let reflectedRevision = -1, reflectedLight = -1, reflectedAt = -1
   const surface = new MeshLambertMaterial({ vertexColors: true })
   const windows = new MeshBasicMaterial({ vertexColors: true, color: pane })
   const lantern = new MeshBasicMaterial({ vertexColors: true, color: '#ffe164' })
@@ -72,10 +94,10 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
   const outline = new MeshBasicMaterial({ color: '#fff899', side: DoubleSide })
   const ring = new Mesh(new RingGeometry(0.89,1,48),outline)
   const pin = new Mesh(new ConeGeometry(0.14,0.31,6),outline)
-  const beam = lightCone()
+  const beam = lightCone(), beacon = glow()
   ring.rotation.x = -Math.PI/2
   pin.rotation.x = Math.PI
-  scene.add(sun,sky,shade,ring,pin,beam)
+  scene.add(sun,sky,shade,ring,pin,beam,beacon)
   container.append(canvas)
   const options = { night: false, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches }
   let plan: Plan, state: Census, sea: ReturnType<typeof ocean>, boats: ReturnType<typeof traffic>
@@ -92,8 +114,10 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
 
   function setFrame(next: Census, animate = true) {
     state = next
+    dirty = true
     growth = animate && options.motion && state.houses.some(h=>h.changed) ? 1 : 0
     houses.update(state,growth)
+    reflectedRevision = -1
     selected = over = null
     renderer.shadowMap.needsUpdate = true
   }
@@ -102,8 +126,11 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
     const { clientWidth: w, clientHeight: h } = container
     if (!w || !h) return
     camera.resize(w,h,plan.islands)
+    dirty = true
     renderer.setPixelRatio(Math.min(devicePixelRatio,w < 760 ? 1.5 : 2))
     renderer.setSize(w,h)
+    const scale = Math.min(0.5,860/Math.max(w,h))
+    mirror.setSize(Math.ceil(scale*w),Math.ceil(scale*h))
   }
 
   function setMap(map: Plan, frame: Census) {
@@ -118,13 +145,14 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
     Object.assign(sun.shadow.camera,{ left: -reach, right: reach, top: reach, bottom: -reach, near: 0.1, far: 130 })
     sun.shadow.camera.updateProjectionMatrix()
     const terrain = landscape(plan,surface,lantern)
-    sea = ocean(terrain.shores)
+    sea = ocean(terrain.shores,mirror.texture)
     boats = traffic(plan,surface,reach)
     fan = terrain.fan
     houses = village(plan,surface,windows)
     land = [terrain.land,terrain.bulb,sea.plane,boats.group,...houses.meshes]
     if (fan) land.push(fan)
     beam.position.set(0,plan.islands[0].level+4.39,0)
+    beacon.position.copy(beam.position)
     scene.add(...land)
     setFrame(frame,false)
     resize()
@@ -143,39 +171,66 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
     outline.color.set(over ? '#fff697' : '#ffbd2d')
   }
 
+  // Refresh at 4 Hz for bobbing boats and immediately on view, layout or lighting changes.
+  function reflect() {
+    if (camera.revision === reflectedRevision && Math.abs(dark-reflectedLight)<0.12 &&
+      !growth && elapsed-reflectedAt<0.25) return
+    reflectedAt = elapsed
+    reflectedRevision = camera.revision
+    reflectedLight = dark
+    reflected.copy(camera.lens)
+    reflected.position.y *= -1
+    reflected.lookAt(camera.view.x,-1,camera.view.z)
+    shade.visible = sea.plane.visible = ring.visible = pin.visible = false
+    renderer.setRenderTarget(mirror)
+    renderer.setClearAlpha(0)
+    renderer.render(scene,reflected)
+    renderer.setRenderTarget(null)
+    shade.visible = sea.plane.visible = true
+  }
+
   function render(ms: number) {
     const dt = Math.min(0.1,(ms-last)/1000)
     last = ms
     const step = options.motion ? dt : 0
     const k = options.motion ? 1-Math.exp(-10*dt) : 1
     elapsed += step
-    dark += (+options.night-dark)*k
+    const revision = camera.revision
     camera.update(k)
+    hooks.draw(camera)
+    if (!options.motion && !dirty && !growth && revision === camera.revision && dark === +options.night) return
+    dark = options.motion ? dark+(+options.night-dark)*k : +options.night
+    dirty = false
+    renderer.info.reset()
     sky.color.lerpColors(day,moon,dark)
-    sky.intensity = 1.66-1.12*dark
+    sky.intensity = 1.55-0.98*dark
     sun.color.lerpColors(warm,cool,dark)
-    sun.intensity = 2.55-1.69*dark
+    sun.intensity = 2.9-1.87*dark
     windows.color.lerpColors(pane,gold,dark)
     beam.visible = dark > 0.015
-    beam.rotation.y = elapsed*0.52
+    beacon.visible = beam.visible
+    beacon.material.opacity = dark*0.87
+    beam.rotation.y = 0.99 + elapsed*0.44
     beam.material.uniforms.level.value = dark
     sea.uniforms.time.value = elapsed
     sea.uniforms.night.value = dark
     fan?.rotateY(step*0.66)
-    boats.animate(elapsed)
+    boats.animate(elapsed,camera.width/camera.height)
     if (growth > 0) {
       growth = options.motion ? Math.max(0,growth-dt*2.7) : 0
       houses.update(state,growth**3)
       renderer.shadowMap.needsUpdate = true
     }
+    reflect()
     marker()
     renderer.render(scene,camera.lens)
-    hooks.draw(camera)
+    displayed++
   }
 
   function locate(x: number,y: number) { return pick(camera,plan,state,x,y) }
   navigation(canvas,camera,(x,y) => hooks.tap(locate(x,y)),(x,y) => {
     over = x === undefined ? null : locate(x,y!)
+    dirty = true
     canvas.style.cursor = over ? 'pointer' : ''
     hooks.hover(over,x ?? 0,y ?? 0)
   })
@@ -202,6 +257,6 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
   }
 
   return { camera, renderer, options, setMap, setFrame, resize, capture,
-    select(hit: Hit | null) { selected = hit },
+    select(hit: Hit | null) { selected = hit; dirty = true },
   }
 }

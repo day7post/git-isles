@@ -6,13 +6,14 @@ import type { Material } from 'three'
 const tau = Math.PI * 2
 const grass = '#9ec954'
 const sand = ['#f3d49c', '#fada9b', '#ffe1a2', '#ffe7a8']
-const cliff = ['#c59067', '#b77e5e', '#dba571', '#e6b578']
+const cliff = ['#c29573', '#9f7c64', '#dba67c', '#e6b585']
 const rock = ['#998a78','#af9f8b','#c5af8f','#d7c29f']
 const greens = ['#499941','#95be31','#4ca53e','#77b329','#358c56']
 const pick = (t: string[], r: number) => t[Math.floor(r*t.length)]
 
 function tree(b: Batch, x: number, z: number, h: number, k: number) {
   const trunk = '#764727'
+  b.gem('#77a23c',x,0.012,z,h*0.34,0.018,h*0.31)
   b.box(trunk,x,0,z,0.085,h*0.54,0.085)
   if (k < 0.38) {
     b.taper('#1c7154',x,0.18*h,z,h*0.137,h*0.106,h*0.44,7)
@@ -48,7 +49,7 @@ function terrain(b: Batch, isle: Island) {
   }
   for (let i=0; i<n; i++) {
     const a = bands[i], c = bands[(i+1)%n]
-    const colors = ['#ffc67a', pick(sand,rng()),pick(sand,rng()),pick(cliff,rng()),pick(cliff,rng()),'#b49152','#85b440']
+    const colors = ['#ffc67a', pick(sand,rng()),pick(sand,rng()),pick(cliff,rng()),pick(cliff,rng()),'#b58d54','#82ae3b']
     for (let j=0; j<colors.length; j++) b.face(colors[j],a[j],c[j],c[j+1],a[j+1])
     b.face(grass,a.at(-1)!,c.at(-1)!,[0,y,0])
   }
@@ -82,6 +83,10 @@ function terrain(b: Batch, isle: Island) {
     b.at(x,0,z,a)
     b.gem(pick(rock,rng()),0,0.057,d,l,l*(0.7+rng()),l*0.84)
     b.gem(pick(rock,rng()),l,0.015,d+0.13,l*0.52,l*0.56,l*0.48)
+  }
+  b.at(x,y,z,facing)
+  for (let i=0; i<Math.floor((r-1.09)/0.19); i++) {
+    b.box(i%3 ? '#e3c58b' : '#ebd49b',0,0.006,r-1.09-i*0.19,0.48+rng()*0.12,0.019,0.181)
   }
   dock(b,isle,facing)
   return shore
