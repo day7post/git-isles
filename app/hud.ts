@@ -127,7 +127,7 @@ export function timeline(data: Voyage, state: Census, index: number, playing: bo
     bar.innerHTML = `
       <div id="play"></div>
       <div class="track">
-        <div class="date"><strong></strong><small></small><span></span></div>
+        <button class="date" data-action="changes"><strong></strong><small></small><b></b><span></span></button>
         <input id="scrub" type="range" aria-label="${t('浏览提交记录','Browse commits')}" min="0" step="1">
       </div>
       <div class="skip">
@@ -140,8 +140,9 @@ export function timeline(data: Voyage, state: Census, index: number, playing: bo
   $('.date strong').textContent = t('提交 ','Commit ')+(index+1)+' / '+(last+1)
   $('.date small').innerHTML = (frame.id ? icon('commit')+frame.id.slice(0,7) : '')
   $('.date span').textContent = at
-  const d = `+${state.added}  −${state.removed}  ~${state.resized}`
-  $('.date').title = index ? d : t('最早的快照','First snapshot')
+  const counts = [state.added,state.resized,state.removed].map((n,i)=>n ? ['+','Δ','−'][i]+n : '').filter(Boolean)
+  $('.date b').textContent = index ? counts.join('  ') : ''
+  $('.date').title = t('查看快照变化','See snapshot changes')
   $('#play').innerHTML = playing ? btn('play','pause',t('暂停','Pause')) : btn('play','play',t('播放历史','Play history'))
   const input = $<HTMLInputElement>('#scrub')
   input.max = String(last)

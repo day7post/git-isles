@@ -6,7 +6,7 @@ import { fileLink } from '../sources/github.ts'
 
 export type Panel = {
   file?: string; island?: number; lot?: number; kind?: number; types?: boolean
-  query: string; limit: number
+  query: string; limit: number; changes?: boolean
 }
 export type Context = { data: Voyage; map: Plan; state: Census; index: number; remote: boolean }
 const dot = (i: number) => `<u style="background:${languages[i].color}"></u>`
@@ -53,10 +53,11 @@ export function panelHTML(p: Panel, ctx: Context) {
     `<div class="scroll kinds">${state.kinds.map((n,i)=>({n,i})).filter(k=>k.n).sort((a,b)=>b.n-a.n)
       .map(({i,n})=>`<button data-action="kind" data-index="${i}">${dot(i)}${languages[i].name}<small>${n}</small></button>`).join('')}</div>`
   const island = p.island === undefined ? null : map.islands[p.island]
-  const heading = p.kind !== undefined ? languages[p.kind].name :
+  const heading = p.changes ? t('快照变化','Snapshot changes') : p.kind !== undefined ? languages[p.kind].name :
     island ? islandName(island) : t('查找文件','Find file')
   return `${title(heading,p.kind!==undefined)}
     ${island?.key ? btn('drill','folder',t('单独查看这个目录','Explore this folder'),true,'drill') : ''}
+    ${p.changes ? `<p>${ctx.index ? t('与上一个快照相比，新增、移除或大小变化的文件。','Paths added, removed or resized since the previous snapshot.') : t('第一个快照中的文件。','Files in the first snapshot.')}</p>` : ''}
     <div class="searchbox">${icon('search')}
       <input type="search" id="filter" placeholder="${t('搜索名称或路径','Search by name or path')}" aria-label="${t('搜索名称或路径','Search by name or path')}" value="${esc(p.query)}" autocomplete="off" spellcheck="false">
     </div>
@@ -65,6 +66,17 @@ export function panelHTML(p: Panel, ctx: Context) {
 
 export function results(p: Panel, { map, state, data, index }: Context) {
   const query = p.query.trim().toLowerCase()
+  if (p.changes && index) {
+    const changes = state.changes.filter(item=>!query || item.path.toLowerCase().includes(query))
+    if (!changes.length) return `<p>${t('没有匹配的变化。','No matching changes.')}</p>`
+    return `<small class="count">${fileCount(changes.length)}</small>` +
+      changes.slice(0,p.limit).map(({path,from,to})=>{
+        const sign = from === undefined ? '+' : to === undefined ? '−' : 'Δ'
+        const label = [from,to].map(n=>n===undefined?'—':bytes(n)).join(' → ')
+        return `<button class="result" data-action="file" data-path="${esc(path)}">
+          <strong>${sign}</strong><span><bdi>${esc(path)}</bdi><small>${label}</small></span>${icon('right')}</button>`
+      }).join('')+(changes.length>p.limit ? btn('more','plus',t('显示更多','Show more'),true,'drill') : '')
+  }
   const files: Entry[] = []
   let size = 0, count = 0
   const source = p.lot === undefined ? data.frames[index].files : state.houses[p.lot].files

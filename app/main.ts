@@ -263,6 +263,7 @@ async function action(a: string, n = 0, path = '') {
     case 'frame': travel(n); break
     case 'search': case 'all': inspect({},true); break
     case 'types': inspect({ types:true }); break
+    case 'changes': inspect({changes:true}); break
     case 'kind': inspect({ kind:n }); break
     case 'island': tap({ island:n }); break
     case 'file': openFile(path); break

@@ -35,6 +35,15 @@ test('the census conserves paths, languages and bytes including zero-length addi
     assert.equal(c.size, c.towns.reduce((s, town) => s + town.size, 0))
     assert.equal(c.count, c.kinds.reduce((a, b) => a + b, 0))
     assert.equal(c.count - prev.size, c.added - c.removed)
+    const rebuilt = new Map(prev)
+    for (const { path, from, to } of c.changes) {
+      assert.equal(rebuilt.get(path),from)
+      assert.notEqual(from,to)
+      if (to === undefined) rebuilt.delete(path)
+      else rebuilt.set(path,to)
+    }
+    assert.deepEqual(rebuilt,new Map(subset))
+    assert.equal(c.changes.length,c.removed+c.added+c.resized)
     assert.equal(c.resized, subset.filter(([p, n]) => prev.has(p) && prev.get(p) !== n).length)
     assert.deepEqual(new Map(c.houses.flatMap(h => h.files)), new Map(subset))
     assert.ok(c.houses.every(h => h.files.length ? h.floors > 0 && h.floors <= 7 : h.floors === 0))

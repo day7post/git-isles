@@ -243,3 +243,10 @@ footer .icon { width:16px }
   #panel { top:68px; max-height:calc(100dvh - 78px) }
   .panel-open #timeline { display:none }
 }
+
+.date b { font-size:11px; color:#116a6c; white-space:pre }
+.date b:empty { display:none }
+#panel>p { margin:-2px 0 12px }
+.result strong { color:var(--ocean); width:16px }
+@media(max-width:1100px) { .date span { display:none } }
+@media(max-width:700px) { .date b { max-width:80px; overflow:hidden; text-overflow:ellipsis } }
