@@ -5,6 +5,7 @@ import {
 } from 'three'
 import type { Census, Plan } from '../atlas/plan.ts'
 import { Camera } from './camera.ts'
+import { chart } from './chart.ts'
 import { navigation, pick, type Hit } from './input.ts'
 import { landscape } from './terrain.ts'
 import { village, roofline } from './houses.ts'
@@ -38,11 +39,16 @@ function lightCone() {
 }
 
 export function createWorld(container: HTMLElement, hooks: Hooks) {
-  const renderer = new WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+  const canvas = document.createElement('canvas')
+  const params = new URLSearchParams(location.search)
+  const gl = params.get('view') === 'chart' ? null :
+    canvas.getContext('webgl2',{ antialias:true, alpha:false, powerPreference:'high-performance' })
+  if (!gl) return chart(container,hooks)
+  const renderer = new WebGLRenderer({ canvas, context:gl, antialias:true })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
   renderer.shadowMap.autoUpdate = false
-  const scene = new Scene(), camera = new Camera(), canvas = renderer.domElement
+  const scene = new Scene(), camera = new Camera()
   if (new URLSearchParams(location.search).has('stats')) {
     Object.defineProperty(window,'__THREE_GAME_DIAGNOSTICS__',{ get: () => ({
       renderer: { ...renderer.info.render,...renderer.info.memory,dpr:renderer.getPixelRatio() }
