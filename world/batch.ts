@@ -9,7 +9,6 @@ const palette = new Map<Paint, Color>()
 export class Batch {
   private positions: number[] = []
   private colors: number[] = []
-  private rises: [from: number, to: number, floor: number][] = []
   private x = 0
   private y = 0
   private z = 0
@@ -72,21 +71,11 @@ export class Batch {
     for (let i = 0; i < stone.count; i += 3) this.face(color, p(i), p(i+1), p(i+2))
   }
 
-  get count() { return this.positions.length }
-
-  rise(from: number, floor: number) {
-    this.rises.push([from,this.count,floor])
-  }
 
   mesh(material: Material, shadow = true) {
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3))
     geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3))
-    if (this.rises.length) {
-      const low = new Float32Array(this.positions)
-      for (const [from,to,y] of this.rises) for (let i=from+1; i<to; i+=3) low[i] = y+0.08*(low[i]-y)
-      geometry.morphAttributes.position = [new Float32BufferAttribute(low,3)]
-    }
     geometry.computeVertexNormals()
     const mesh = new Mesh(geometry, material)
     mesh.castShadow = mesh.receiveShadow = shadow

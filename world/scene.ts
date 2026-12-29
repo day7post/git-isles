@@ -73,7 +73,7 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
   container.append(canvas)
   const options = { night: false, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches }
   let plan: Plan, state: Census, sea: ReturnType<typeof ocean>, boats: ReturnType<typeof traffic>
-  let fan: Mesh | null, land: Object3D[] = [], houses: Mesh[] = []
+  let fan: Mesh | null, land: Object3D[] = [], houses: ReturnType<typeof village>
   let elapsed = 0, last = 0, growth = 0, dark = 0
   let selected: Hit | null = null, over: Hit | null = null
 
@@ -85,17 +85,9 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
   }
 
   function setFrame(next: Census, animate = true) {
-    const rebuild = !animate || state.houses.some((a,i) => {
-      const b = next.houses[i]
-      return a.kind !== b.kind || a.floors !== b.floors || a.changed !== b.changed
-    })
     state = next
-    if (rebuild) {
-      remove(houses)
-      houses = village(plan,state,surface,windows)
-      scene.add(...houses)
-    }
-    growth = animate && options.motion ? 1 : 0
+    growth = animate && options.motion && state.houses.some(h=>h.changed) ? 1 : 0
+    houses.update(state,growth)
     selected = over = null
     renderer.shadowMap.needsUpdate = true
   }
@@ -112,6 +104,7 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
     plan = map
     if (sea) {
       remove(land)
+      houses.meshes.forEach(mesh=>mesh.dispose())
       sea.uniforms.reef.value.dispose()
       sea.plane.material.dispose()
     }
@@ -122,7 +115,8 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
     sea = ocean(terrain.shores)
     boats = traffic(plan,surface,reach)
     fan = terrain.fan
-    land = [terrain.land,terrain.bulb,sea.plane,boats.group]
+    houses = village(plan,surface,windows)
+    land = [terrain.land,terrain.bulb,sea.plane,boats.group,...houses.meshes]
     if (fan) land.push(fan)
     beam.position.set(0,plan.islands[0].level+4.39,0)
     scene.add(...land)
@@ -165,7 +159,7 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
     boats.animate(elapsed)
     if (growth > 0) {
       growth = options.motion ? Math.max(0,growth-dt*2.7) : 0
-      for (const mesh of houses) if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[0] = growth**3
+      houses.update(state,growth**3)
       renderer.shadowMap.needsUpdate = true
     }
     marker()
