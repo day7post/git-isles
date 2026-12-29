@@ -17,6 +17,12 @@ const modal = $<HTMLDialogElement>('#modal'), panel = $('#panel')
 const narrow = () => innerWidth/innerHeight < 0.83
 let data = demo, remote = true, prefix = '', portrait = narrow()
 let map: Plan, state: Census, index = data.frames.length-1
+const frames = new Map<number, Census>()
+
+function measure(i: number) {
+  if (!frames.has(i)) frames.set(i,census(map,data.frames[i],data.frames[i-1]))
+  return frames.get(i)!
+}
 let pane: Panel | null = null, playback = 0, toastTimer = 0
 const context = () => ({ data, map, state, index, remote })
 const view = createWorld($('#map'),{ tap,hover,draw: moveLabels })
@@ -48,7 +54,8 @@ function load(next = data, path = '', publicRepo = remote, frame = next.frames.l
   data = next
   remote = publicRepo
   index = frame
-  state = census(map,data.frames[index],data.frames[index-1])
+  frames.clear()
+  state = measure(index)
   view.setMap(map,state)
   showHUD()
 }
@@ -57,7 +64,7 @@ function travel(i: number, auto = false) {
   if (!auto) pause()
   index = Math.max(0,Math.min(data.frames.length-1,i))
   if (index === data.frames.length-1) pause()
-  state = census(map,data.frames[index],data.frames[index-1])
+  state = measure(index)
   view.setFrame(state)
   labelIslands(map,state)
   legend(state)

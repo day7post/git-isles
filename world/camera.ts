@@ -24,6 +24,7 @@ export class Camera {
   width = 1
   height = 1
   scale = 1
+  revision = 0
   target = { x: 0, z: 0, yaw: BEARING, pitch: PITCH, span: 20 }
   view = { ...this.target }
   home = { ...this.target }
@@ -33,7 +34,8 @@ export class Camera {
     this.height = height
     this.home = frameIslands(islands,width/height)
     this.target = { ...this.home }
-    this.update(1)
+    this.revision++
+    this.update(1,true)
   }
 
   focus(p: Point, span: number, offsetX = 0, offsetY = 0) {
@@ -71,12 +73,15 @@ export class Camera {
     this.target.yaw += Math.round((this.view.yaw-BEARING)/(2*Math.PI))*2*Math.PI
   }
 
-  update(k: number) {
+  update(k: number, dirty = false) {
     const p = this.view
     for (const key of axes) {
       const delta = this.target[key]-p[key]
+      if (delta) dirty = true
       p[key] = k >= 1 || Math.abs(delta) < 0.00001 ? this.target[key] : p[key]+delta*k
     }
+    if (!dirty) return
+    this.revision++
     const half = p.span/2
     this.scale = this.height/p.span
     const lens = this.lens

@@ -43,6 +43,11 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
   renderer.shadowMap.type = PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   const scene = new Scene(), camera = new Camera(), canvas = renderer.domElement
+  if (new URLSearchParams(location.search).has('stats')) {
+    Object.defineProperty(window,'__THREE_GAME_DIAGNOSTICS__',{ get: () => ({
+      renderer: { ...renderer.info.render,...renderer.info.memory,dpr:renderer.getPixelRatio() }
+    }) })
+  }
   const surface = new MeshLambertMaterial({ vertexColors: true })
   const windows = new MeshBasicMaterial({ vertexColors: true, color: pane })
   const lantern = new MeshBasicMaterial({ vertexColors: true, color: '#ffe164' })
@@ -80,10 +85,16 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
   }
 
   function setFrame(next: Census, animate = true) {
+    const rebuild = !animate || state.houses.some((a,i) => {
+      const b = next.houses[i]
+      return a.kind !== b.kind || a.floors !== b.floors || a.changed !== b.changed
+    })
     state = next
-    remove(houses)
-    houses = village(plan,state,surface,windows)
-    scene.add(...houses)
+    if (rebuild) {
+      remove(houses)
+      houses = village(plan,state,surface,windows)
+      scene.add(...houses)
+    }
     growth = animate && options.motion ? 1 : 0
     selected = over = null
     renderer.shadowMap.needsUpdate = true

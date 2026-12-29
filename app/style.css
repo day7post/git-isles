@@ -23,7 +23,7 @@ button,a { -webkit-user-select:none; user-select:none; cursor:pointer; text-deco
 button { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0; border:0; background:none; border-radius:10px; transition:background-color .16s,color .16s,box-shadow .16s }
 button:disabled { opacity:.29; cursor:default }
 button:hover:not(:disabled),a:hover { color:#08718d; background-color:#e6f3f3 }
-button:active:not(:disabled) { scale:.97 }
+button:active:not(:disabled,.pin) { scale:.97 }
 :focus-visible { outline:3px solid #ffb13c; outline-offset:2px }
 small { font-weight:600; font-size:12px; color:var(--muted) }
 em { font-style:normal; color:#8ca1a4 }

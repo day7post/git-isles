@@ -2,6 +2,7 @@ import { type Plan, type Census } from '../atlas/plan.ts'
 import { bytes, type Voyage } from '../atlas/voyage.ts'
 import { languages } from '../atlas/languages.ts'
 import type { Camera } from '../world/camera.ts'
+import { label, type Rect } from '../atlas/labels.ts'
 import { $, LOGO, btn, t, icon, esc, islandName, fileCount, islandCount } from './ui.ts'
 
 export function shell(name: string, prefix: string, night: boolean) {
@@ -60,6 +61,7 @@ export function labelIslands(map: Plan, state: Census) {
   const root = $('#pins')
   root.replaceChildren()
   pins = []
+  revision = -1
   for (const island of map.islands) {
     const { x,z,radius,index } = island
     const { count } = state.towns[index]
@@ -76,22 +78,30 @@ export function labelIslands(map: Plan, state: Census) {
   }
 }
 
+let revision = -1
+let mode = ''
 export function moveLabels(camera: Camera) {
-  const needle = document.getElementById('needle')
-  if (!needle) return
+  if (revision === camera.revision && mode === document.body.className) return
+  revision = camera.revision
+  mode = document.body.className
   const { view,scale,width,height } = camera
-  needle.style.transform = 'rotate('+(-view.yaw)+'rad)'
-  for (const p of pins) {
+  $('#needle').style.transform = 'rotate('+(-view.yaw)+'rad)'
+  if (!$('#pins').offsetWidth) return
+  const viewport = { left:6, top:6, right:width-6, bottom:height-6 }
+  const taken: Rect[] = Array.from(document.querySelectorAll('header>*,#timeline,#key,#controls,#crumb,#panel'),
+    node=>node.getBoundingClientRect()).filter(rect=>rect.width>0)
+  const boxes = pins.map(p=>{
     const pos = camera.project(p.x,0.18,p.z)
     const y = pos.y+p.distance*Math.sin(view.pitch)*scale-4
-    const hidden = pos.x < 0 || pos.x > width || y < 44 || y > height-26
-    p.node.hidden = hidden
-    if (!hidden) {
-      const edge = p.node.offsetWidth/2+6
-      const x = Math.min(width-edge,Math.max(edge,pos.x))
-      p.node.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0) translate(-50%,-50%)`
-    }
-  }
+    const box = label(pos.x,y,p.node.offsetWidth,p.node.offsetHeight,viewport,taken)
+    if (box) taken.push(box)
+    return box
+  })
+  pins.forEach(({node},i)=>{
+    const box = boxes[i]
+    node.style.visibility = box ? '' : 'hidden'
+    if (box) node.style.transform = `translate3d(${box.left}px,${box.top}px,0)`
+  })
 }
 
 export function legend(state: Census) {

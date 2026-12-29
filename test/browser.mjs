@@ -1,0 +1,148 @@
+import { chromium } from 'playwright'
+import { strict as assert } from 'node:assert'
+import { pathToFileURL } from 'node:url'
+import { readFile, mkdir } from 'node:fs/promises'
+
+const url = process.env.SITE ?? pathToFileURL('dist/index.html').href
+const browser = await chromium.launch({ channel: process.env.BROWSER ?? 'chromium', headless: true })
+const errors = []
+const fixture = (v, files, n = 4) => ({
+  name: '港湾 & <demo>', v,
+  frames: Array.from({length:n},(_,i)=>({files:files.map(([p,k])=>[p,k+i])})),
+})
+const paths = [['a/hello.ts',0],['a/paper.md',28],['b/sub/<img src=x>.txt',93],['space and #.html',5]]
+const file = data => ({ name:'map.isles.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data)) })
+await mkdir('test-results',{recursive:true})
+try {
+  for (const [width,height,locale] of [[1440,900,'en-US'],[390,844,'zh-CN']]) {
+    const phone = width < 700
+    const page = await browser.newPage({ viewport:{width,height},locale,hasTouch:phone })
+    page.setDefaultTimeout(8000)
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('console',msg=>{ if (msg.type()==='error' && !msg.text().includes('403')) errors.push(msg.text()) })
+    const $ = sel => page.locator(sel)
+    const act = action => $('[data-action="'+action+'"]:visible').first().click()
+    const shot = name => page.screenshot({path:'test-results/'+width+'-'+name+'.png'})
+    const esc = () => page.keyboard.press('Escape')
+    const assertVisible = async sel => $(sel).first().waitFor({state:'visible'})
+    const importFile = async input => {
+      await $('#repo').click()
+      await $('#pick-snapshot').setInputFiles(input)
+    }
+    const download = async name => {
+      const promise = page.waitForEvent('download')
+      await act('menu')
+      await $('#modal [data-action="'+name+'"]').click()
+      const file = await promise
+      const path = 'test-results/'+width+'-'+file.suggestedFilename()
+      await file.saveAs(path)
+      return readFile(path)
+    }
+    const api = []
+    await page.route('https://api.github.com/**',async route=>{
+      api.push(route.request().url())
+      assert.ok(!route.request().headers().authorization)
+      if (api.at(-1).includes('/limit/')) return route.fulfill({status:403,json:{}})
+      const tree = paths.map(([path,size])=>({path,size,type:'blob'}))
+      return route.fulfill({ json: { truncated:false, tree } })
+    })
+    await page.goto(url)
+    await assertVisible('.pin')
+    assert.equal(await $('html').getAttribute('lang'),phone?'zh-CN':'en')
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
+    await shot('home')
+    // A press must never move a label away from the pointer that activated it.
+    for (const pin of await $('.pin:visible').all()) {
+      const rect = await pin.boundingBox()
+      const x = rect.x+rect.width/2, y = rect.y+rect.height/2
+      await page.mouse.move(x,y)
+      await page.mouse.down()
+      const attached = await pin.evaluate((node,[x,y])=>node.contains(document.elementFromPoint(x,y)),[x,y])
+      await page.mouse.move(2,2)
+      await page.mouse.up()
+      assert.ok(attached,'pin must own its hit target while pressed')
+    }
+    await act('search')
+    await $('#filter').fill('MAIN.TS')
+    await $('.result[data-path="app/main.ts"]').click()
+    assert.equal(await $('.path bdi').innerText(),'app/main.ts')
+    await shot('file')
+    if (await $('.chart button').count() > 1) {
+      await $('.chart button').first().click()
+      assert.equal(await $('#scrub').inputValue(),'0')
+    }
+    await esc()
+    await importFile(file(fixture(1,paths)))
+    await $('#modal').waitFor({state:'hidden'})
+    assert.equal(await $('.pin').count(),3)
+    assert.equal(await $('img').count(),0)
+    assert.equal(await $('#scrub').inputValue(),'3')
+    await act('play')
+    assert.equal(await $('#scrub').inputValue(),'0')
+    await page.waitForFunction(()=>document.querySelector('#scrub').value==='1')
+    await act('play')
+    await act('next')
+    assert.equal(await $('#scrub').inputValue(),'2')
+    await act('prev')
+    assert.equal(await $('#scrub').inputValue(),'1')
+    await $('.pin').filter({hasText:'b'}).first().click()
+    await act('drill')
+    await assertVisible('#crumb')
+    assert.equal(await $('#crumb b').innerText(),'b/')
+    await $('#crumb').click()
+    await act('search')
+    await $('#filter').fill('<img')
+    await $('.result').click()
+    assert.equal(await $('img').count(),0)
+    assert.equal(await $('.details a').count(),0)
+    await act('parent')
+    assert.equal(await $('#crumb b').innerText(),'b/sub/')
+    await act('home')
+    assert.equal(await $('#crumb').count(),0)
+    await act('night')
+    await page.waitForFunction(()=>document.body.classList.contains('night'))
+    const png = await download('camera')
+    assert.equal(png.toString('ascii',1,4),'PNG')
+    assert.ok(png.readUInt32BE(16) > width)
+    const json = await download('snapshot')
+    assert.deepEqual(JSON.parse(json),fixture(1,paths))
+    await importFile(file(JSON.parse(json)))
+    await $('#modal').waitFor({state:'hidden'})
+    assert.equal(await $('#scrub').inputValue(),'3')
+    await act('prev')
+    await act('prev')
+    await importFile(file(fixture(2,paths)))
+    await assertVisible('#message.error')
+    await esc()
+    assert.equal(await $('#scrub').inputValue(),'1')
+    assert.equal(api.length,0)
+    await $('#repo').click()
+    await $('#name').fill('limit/demo')
+    await $('#github button').click()
+    await assertVisible('#message.error')
+    await $('#name').fill('harbour/demo')
+    await $('#github button').click()
+    await $('#modal').waitFor({state:'hidden'})
+    assert.equal(api.length,2)
+    await act('search')
+    await $('.result').first().click()
+    assert.match(await $('.details a').getAttribute('href'),/^https:\/\/github.com\/harbour\/demo\/blob\/HEAD\//)
+    await esc()
+    await act('menu')
+    await act('language')
+    assert.equal(await $('html').getAttribute('lang'),phone?'en':'zh-CN')
+    await $('#repo').click()
+    await act('demo')
+    await page.keyboard.press('h')
+    await assertVisible('.reveal')
+    await esc()
+    await assertVisible('header')
+    await shot('night')
+    console.log('OK',width,locale,api.length,'mock API calls')
+    await page.close()
+  }
+  assert.deepEqual(errors,[])
+} finally {
+  if (errors.length) console.error(errors)
+  await browser.close()
+}

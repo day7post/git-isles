@@ -6,7 +6,7 @@ export type Voyage = { v: 1; name: string; frames: Frame[] }
 export const MAX_FILES = 60_000
 export const MAX_RECORDS = 300_000
 export const MAX_INPUT = 32 * 1024 * 1024
-const hidden = /^(?:\.git|\.svn|\.hg|node_modules|\.venv|__pycache__|dist|coverage|\.next|\.DS_Store|Thumbs\.db|\.env(?:\..*)?|\.npmrc|\.netrc|\.ssh|id_(?:rsa|ed25519)|.*\.(?:pem|p12|key|isles\.json))$/i
+const hidden = /^(?:\.git|\.svn|\.hg|node_modules|\.venv|__pycache__|dist|coverage|test-results|playwright-report|\.next|\.DS_Store|Thumbs\.db|\.env(?:\..*)?|\.npmrc|\.netrc|\.ssh|id_(?:rsa|ed25519)|.*\.(?:pem|p12|key|isles\.json))$/i
 const controls = /[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u
 
 export function safePath(path: string) {

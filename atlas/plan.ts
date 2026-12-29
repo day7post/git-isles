@@ -39,7 +39,8 @@ function anchor(index: number, radius: number, n: number, placed: Island[], port
   if (!index) return { x: 0, z: 0 }
   if (portrait) {
     const side = index % 2 === 1 ? -1 : 1
-    const x = side * (index % 4 < 2 ? -1 : 1) * (n < 4 ? 1.6 : 3.25)
+    const offset = n >= 9 ? (radius+0.83)*1.02 : n < 4 ? 1.6 : 3.25
+    const x = side * (index % 4 < 2 ? -1 : 1) * offset
     let z = 0
     for (const island of placed) {
       const p = rotate(island.x,island.z,-BEARING)
