@@ -14,6 +14,7 @@
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.*",
     "bench": "node tools/bench.mjs",
+    "profile": "node tools/profile.mjs",
     "smoke": "node test/browser.mjs",
     "snapshot": "node tools/snapshot.mjs"
   },

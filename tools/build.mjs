@@ -29,11 +29,18 @@ function demo() {
 }
 
 async function page() {
-  const result = await build({
+  const config = {
     entryPoints: ['app/main.ts'], bundle: true, write: false, minify: !dev,
     target: 'es2022', legalComments: 'none', charset: 'utf8', format: 'iife',
     define: { __DEMO__: JSON.stringify(demo()) },
-  })
+  }
+  const result = await build(config)
+  if (process.argv.includes('--audit')) {
+    const raw = await build({ ...config, minify:false, treeShaking:false })
+    const length = r => r.outputFiles[0].contents.length
+    const saved = 100*(1-length(result)/length(raw))
+    console.log('Bundled JS:',length(raw),'→',length(result),'bytes,',saved.toFixed(1)+'% smaller')
+  }
   const css = (await transform(read('app/style.css'), { loader: 'css', minify: !dev })).code
   const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
   const notice = ['LICENSE', 'node_modules/three/LICENSE', face+'/LICENSE'].map(read).join('\n\n')
