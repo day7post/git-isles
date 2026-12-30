@@ -5,8 +5,8 @@ import type { Hit } from '../world/input.ts'
 import { shell, legend, timeline, labelIslands, moveLabels } from './hud.ts'
 import { $, esc, t, fileCount, islandName, changeLanguage, download } from './ui.ts'
 import { panelHTML, results, type Panel } from './inspect.ts'
-import { openDialog, menu, guide, errorText } from './dialogs.ts'
-import { github } from '../sources/github.ts'
+import { openDialog, menu, guide, errorText, alternatives } from './dialogs.ts'
+import { github, Quota } from '../sources/github.ts'
 import { folder, drop, openJSON } from '../sources/local.ts'
 import { zip } from '../sources/zip.ts'
 import { postcard } from './postcard.ts'
@@ -157,6 +157,17 @@ function hover(hit: Hit | null, x: number, y: number) {
 }
 
 let active: AbortController | null = null
+let quota: Quota | undefined, retryTimer = 0
+function retryButton() {
+  clearTimeout(retryTimer)
+  const button = $<HTMLButtonElement>('#github button')
+  const remaining = (quota?.retryAt ?? 0)-Date.now()
+  button.textContent = t('重试','Retry')
+  button.disabled = remaining > 0
+  if (button.disabled) retryTimer = window.setTimeout(()=>{
+    if (button.isConnected) retryButton()
+  },Math.min(remaining+20,2_147_483_647))
+}
 function cancelImport() {
   active?.abort()
   active = null
@@ -169,6 +180,11 @@ function dialog(content: string) {
   modal.setAttribute('aria-labelledby','heading')
   if (!modal.open) modal.showModal()
   $('#name')?.focus()
+  if ($('#github') && quota && Date.now() < quota.retryAt) {
+    $('#message').textContent = errorText(quota)
+    $('#message').className = 'error'
+    retryButton()
+  }
 }
 
 function dismiss() {
@@ -176,22 +192,29 @@ function dismiss() {
   modal.close()
 }
 
-async function importData(task: (signal: AbortSignal)=>Voyage | Promise<Voyage>, isPublic = false) {
+async function importData(task: (signal: AbortSignal)=>Voyage | Promise<Voyage>, repo?: { name:string, recent:boolean }) {
   if (!modal.open || !$('#message')) dialog(openDialog())
   cancelImport()
   const job = active = new AbortController()
   const message = $('#message')
+  $('#fallback').replaceChildren()
+  if (repo) $<HTMLButtonElement>('#github button').disabled = true
   message.textContent = t('读取中…','Reading…')
   message.className = ''
   try {
     const next = await task(job.signal)
     if (job.signal.aborted) return
-    load(next,'',isPublic)
+    load(next,'',!!repo)
     dismiss()
   } catch (err) {
     if (job.signal.aborted) return
     message.textContent = errorText(err)
     message.className = 'error'
+    if (err instanceof Quota) quota = err
+    if (repo || $<HTMLButtonElement>('#github button').disabled) retryButton()
+    if (repo) $('#fallback').innerHTML = alternatives(repo.name,repo.recent)
+  } finally {
+    if (active === job) active = null
   }
 }
 
@@ -201,9 +224,10 @@ modal.onsubmit = e => {
   e.preventDefault()
   const name = $<HTMLInputElement>('#name').value
   const recent = $<HTMLInputElement>('#recent').checked
+  if (quota && Date.now() < quota.retryAt) return
   importData(signal => github(name,recent,signal,(i,total)=>{
     if (!signal.aborted) $('#message').textContent = t('正在绘制群岛 ','Charting islands ')+i+' / '+total
-  }),true)
+  }),{name,recent})
 }
 
 for (const id of ['folder','snapshot']) {
@@ -306,6 +330,13 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('input',e=>{
   const el = e.target as HTMLInputElement
+  if (el.id === 'name' || el.id === 'recent') {
+    if (active) { cancelImport(); retryButton() }
+    $('#message').textContent = ''
+    const limited = quota && Date.now()<quota.retryAt
+    if (limited) $('#message').textContent = errorText(quota)
+    $('#fallback').innerHTML = limited ? alternatives($<HTMLInputElement>('#name').value,$<HTMLInputElement>('#recent').checked) : ''
+  }
   if (el.id === 'scrub') travel(el.valueAsNumber)
   if (el.id === 'filter' && pane) {
     pane.query = el.value

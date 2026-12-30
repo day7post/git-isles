@@ -12,13 +12,28 @@ export function fileLink(ownerRepo: string, path: string, id?: string) {
   return 'https://github.com/' + repoName(ownerRepo) + '/blob/' + rev + '/' + path.split('/').map(encodeURIComponent).join('/')
 }
 
+export class Quota extends Error {
+  retryAt: number
+
+  constructor(headers: Headers, now = Date.now()) {
+    super('quota')
+    const delay = Number(headers.get('retry-after')) * 1000
+    const reset = headers.get('x-ratelimit-remaining') === '0' ? Number(headers.get('x-ratelimit-reset')) * 1000 : 0
+    const deadline = Math.max(...[now+delay,reset].filter(t=>t>now && t<=8.64e15))
+    this.retryAt = deadline > now ? deadline : now+60_000
+  }
+}
+
 async function request(url: string, signal: AbortSignal) {
   const response = await fetch(url, {
     signal, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
     headers: { Accept: 'application/vnd.github+json' },
   })
   if (!response.ok) {
-    if ([403,429].includes(response.status)) throw new Error('quota')
+    if (response.status === 429 || response.headers.has('retry-after') ||
+        response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0') throw new Quota(response.headers)
+    if (response.status === 403) throw new Error('denied')
+    if ([502,503,504].includes(response.status)) throw new Error('transient')
     if (response.status === 404) throw new Error('missing')
     if (response.status === 409) throw new Error('empty')
     throw new Error('network')
@@ -58,7 +73,7 @@ export function recent(commits: Commit[]) {
 
 type Tree = { truncated: boolean; tree: { path: string; size: number; type: string }[] }
 export function entries(tree: Tree) {
-  if (tree.truncated) throw new Error('truncated')
+  if (tree?.truncated !== false || !Array.isArray(tree.tree)) throw new Error('truncated')
   const files: Entry[] = []
   for (const { path, size, type } of tree.tree) {
     if (type === 'blob' && safePath(path) && safeSize(size)) files.push([path,size])
@@ -66,16 +81,39 @@ export function entries(tree: Tree) {
   return files
 }
 
-export async function github(input: string, history: boolean, signal: AbortSignal, progress: (i: number, total: number) => void) {
+type Progress = (i: number, total: number) => void
+
+export async function publicVoyage(input: string, history: boolean,
+  read: (endpoint: string)=>Promise<unknown>, progress: Progress = ()=>{}) {
   const name = repoName(input)
-  const api = 'https://api.github.com/repos/' + name
-  const get = (path: string) => request(api + path,AbortSignal.any([signal, AbortSignal.timeout(30_000)]))
-  const revisions = history ? recent(await get('/commits?per_page=100')) : [{} as Pick<Frame,'id'>]
+  const get = (path: string) => read('repos/' + name + path)
+  const revisions = history ? recent(await get('/commits?per_page=100') as Commit[]) : [{} as Pick<Frame,'id'>]
   const frames: Frame[] = []
   for (const ref of revisions) {
     progress(frames.length+1,revisions.length)
     const tree = await get('/git/trees/' + (ref.id ?? 'HEAD') + '?recursive=1')
-    frames.push({ ...ref, files: entries(tree) })
+    frames.push({ ...ref, files: entries(tree as Tree) })
   }
   return readVoyage({ v: 1, name, frames })
+}
+
+// Only replay the interrupted GET, never the full chain. Limits and explicit cancellation are final.
+export async function retry<T>(get: ()=>Promise<T>, signal: AbortSignal, wait: ()=>Promise<void>) {
+  signal.throwIfAborted()
+  try { return await get() }
+  catch (error) {
+    signal.throwIfAborted()
+    if (!(error instanceof TypeError || error instanceof Error &&
+      (error.name === 'TimeoutError' || error.message === 'transient'))) throw error
+    await wait()
+    signal.throwIfAborted()
+    return get()
+  }
+}
+
+export function github(input: string, history: boolean, signal: AbortSignal, progress: Progress) {
+  return publicVoyage(input,history,endpoint=>retry(
+    ()=>request('https://api.github.com/'+endpoint,AbortSignal.any([signal,AbortSignal.timeout(20_000)])),
+    signal,()=>new Promise<void>(resolve=>setTimeout(resolve,800))
+  ),progress)
 }

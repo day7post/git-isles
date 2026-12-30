@@ -37,6 +37,16 @@ node tools/snapshot.mjs /path/to/your/repository voyage.isles.json 32
 
 The CLI reads tracked paths and sizes along the first-parent chain. It works with private repositories on your machine and when GitHub's anonymous API is rate-limited. The app never needs an access token. **Check paths and project names before sharing** a snapshot. Postcards include the project name.
 
+### When the public API is busy
+
+GitIsles shows GitHub’s retry time when available. A connection failure gets one retry for the interrupted request. Use the ZIP link for a single frame, or run the following from a GitIsles checkout with a signed-in [GitHub CLI](https://cli.github.com/manual/gh_api) for recent history.
+
+```sh
+node tools/public.mjs day7post/git-isles voyage.isles.json --recent
+```
+
+Drop the output on the map. This one-shot command checks that the repository is public and uses your local `gh` session. No server or browser token is involved. Omit `--recent` for the latest tree only. See [GitHub’s rate-limit guide](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api).
+
 ## How to read the map
 
 - **A stable address.** The layout uses the union of paths across the selected history. A building can disappear and return to the same lot. Changing scope or orientation can redraw the layout.

@@ -1,4 +1,5 @@
 import { t, btn, icon, esc, LOGO } from './ui.ts'
+import { Quota, repoName } from '../sources/github.ts'
 
 const close = () => btn('dismiss','close',t('关闭','Close'))
 const heading = (label: string) => `<div class="panel-title">${LOGO}<h2 id="heading">${label}</h2>${close()}</div>`
@@ -13,7 +14,7 @@ export function openDialog(name = '') {
       </div>
       <label class="check"><input type="checkbox" id="recent">${t('附带近期历史，最多 8 个快照','Include recent history, up to 8 snapshots')}</label>
     </form>
-    <div id="message" role="status"></div>
+    <div id="message" role="status"></div><div id="fallback"></div>
     <div class="choices">
       ${btn('folder','folder',t('选择文件夹','Choose folder'),true)}
       ${btn('import','zip',t('导入 ZIP 或 JSON','Open ZIP or JSON'),true)}
@@ -61,12 +62,28 @@ export function guide() {
     <footer>${btn('open','folder',t('打开项目','Open repository'),true)}${btn('dismiss','right',t('回到地图','Back to map'),true)}</footer>`
 }
 
+export function alternatives(input: string, recent: boolean) {
+  let slug: string
+  try { slug = repoName(input) } catch { return '' }
+  return `<a href="https://github.com/${slug}/archive/HEAD.zip" target="_blank" rel="noopener noreferrer">
+      ${icon('download')}${t('从 GitHub 下载 ZIP 后拖入','Get ZIP from GitHub, then drop it here')}</a>
+    <details><summary>${t('通过本机 GitHub CLI 获取快照','Create a snapshot via GitHub CLI')}</summary>
+      <p>${t('在码屿源码目录运行下方命令，完成后拖入生成的文件。需要 Node 24+ 和已登录的 gh。','Run this in a GitIsles checkout with Node 24+ and a signed-in gh CLI, then drop the file here.')}</p>
+      <code>node tools/public.mjs ${slug} voyage.isles.json${recent?' --recent':''}</code>
+    </details>`
+}
+
 export function errorText(err: unknown) {
+  if (err instanceof Quota) {
+    const time = new Date(err.retryAt).toLocaleTimeString(t('zh-CN','en'))
+    return t('GitHub 匿名请求已限流。请在本地时间 '+time+' 后重试，或直接导入 ZIP。',
+      'GitHub’s public API is rate-limited. Retry after '+time+' local time or use a ZIP.')
+  }
   const messages: Record<string,string> = {
     repo:t('请填写 owner/repo 或完整 GitHub 仓库链接。','Use owner/repo or a GitHub repository URL.'),
     missing:t('未找到公开仓库。请核对名称，私有项目可用本地目录打开。','Public repository not found. Check the name or use a local folder for a private repo.'),
     empty:t('没有可展示的文件。试试另一个项目。','No eligible files. Try another project.'),
-    quota:t('GitHub 暂时限制了匿名请求。可直接拖入仓库 ZIP，或稍后重试。','GitHub’s public API limit was reached. Drop a ZIP instead or try again later.'),
+    denied:t('GitHub 拒绝了请求，可能是访问限制或匿名限流。请稍后重试，或导入 ZIP。','GitHub refused this request. Check access or rate limits, retry later or import a ZIP.'),
     truncated:t('GitHub 返回的目录不完整，请使用本地快照。','GitHub returned a partial tree. Use a local snapshot.'),
     limit:t('超出导入限制。请缩小到一个子目录，或减少快照数量。','Import limit reached. Choose a subfolder or fewer snapshots.'),
     schema:t('快照中有无效或重复的记录。请重新生成。','Invalid or duplicate records. Regenerate your snapshot.'),

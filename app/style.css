@@ -186,6 +186,12 @@ input::placeholder { color:#688193 }
 input[type=checkbox] { width:17px; height:17px; margin:0; accent-color:var(--ocean) }
 #message:not(:empty) { font-size:13px; background:#e0f4fa; padding:11px; border-radius:10px; margin-top:12px; line-height:1.55 }
 #message.error { color:#973110; background:#ffebd3 }
+#fallback { font-size:13px; line-height:1.55 }
+#fallback a,#fallback summary { color:var(--ocean); padding:7px 0; font-weight:700; cursor:pointer }
+#fallback a { justify-content:flex-start; margin-top:5px }
+#fallback code { display:block; user-select:all; overflow-wrap:anywhere; padding:10px; background:#eeeade; border-radius:9px }
+#fallback p { margin:2px 0 8px }
+#github button:disabled { opacity:1; background:#546874 }
 .choices { margin:18px 0 10px }
 .choices button { border:1px solid #bdcfd3; border-radius:13px; flex:1; height:47px; font-size:13px }
 footer { justify-content:space-between; margin-top:18px; border-top:1px solid var(--line); padding-top:12px }

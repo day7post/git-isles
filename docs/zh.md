@@ -35,6 +35,16 @@ node tools/snapshot.mjs /path/to/your/repository voyage.isles.json 32
 
 命令会沿第一父提交链读取已提交的路径和大小。私有仓库、断网或 GitHub 匿名接口限流时，都可以直接使用本地副本。网页无需令牌。**分享前请检查项目名和路径**，明信片上也会显示项目名。
 
+### GitHub 限流时
+
+页面会按 GitHub 返回的时间提示何时可以重试。临时断线时只会重试中断的那一次请求。单帧可以直接下载 ZIP。要带上历史，也可以在码屿源码目录通过本机已登录的 [GitHub CLI](https://cli.github.com/manual/gh_api) 获取。
+
+```sh
+node tools/public.mjs day7post/git-isles voyage.isles.json --recent
+```
+
+把输出文件拖进地图即可。这个一次性命令会先确认仓库公开，再通过本机 `gh` 会话读取数据。无需开启服务或在网页填写令牌。省略 `--recent` 则只取最新目录树。详见 [GitHub 限流说明](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)。
+
 ## 怎样读这张图
 
 - **地址固定。** 在同一个视图中，历史里出现过的路径共同决定布局。文件消失又重现，房子仍会落回原处。进入子目录或切换横竖屏时会重新布局。
