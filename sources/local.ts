@@ -1,4 +1,9 @@
-import { MAX_FILES, MAX_INPUT, readVoyage, safePath, safeSize, type Entry } from '../atlas/voyage.ts'
+import { MAX_FILES, MAX_INPUT, readVoyage, safePath, safeSize, type Entry, type Voyage } from '../atlas/voyage.ts'
+
+export function snapshotFile(data: Voyage, limit = MAX_INPUT) {
+  const file = new File([JSON.stringify(data)],'GitIsles.isles.json',{type:'application/json'})
+  return file.size <= limit ? file : null
+}
 
 export async function openJSON(file: File) {
   if (file.size > MAX_INPUT) throw new Error('limit')

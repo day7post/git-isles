@@ -22,7 +22,7 @@ A `.isles.json` file is UTF-8 JSON. Time runs from the first frame to the last. 
 | `id` | Optional lowercase Git object ID of 40 or 64 hex digits |
 | `at` | Optional integer Unix time in seconds, 0–253402300799. Dates are displayed in UTC |
 
-The reader allows empty frames if the voyage has at least one file. There is a 300,000-record budget across frames and a 32 MiB limit on JSON input. Unknown keys are discarded. An import cannot change the remote repository links by claiming a particular name. JSON, directories and ZIP files always open as local.
+The reader allows empty frames if the voyage has at least one file. There is a 300,000-record budget across frames and a 32 MiB limit on JSON input and export, measured in UTF-8 bytes. Larger folder listings remain browsable. Open a smaller folder directly to export a smaller snapshot. Unknown keys are discarded. An import cannot change the remote repository links by claiming a particular name. JSON, directories and ZIP files always open as local.
 
 ## Paths
 

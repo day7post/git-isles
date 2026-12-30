@@ -239,15 +239,21 @@ try {
       if (supported) {
         await assertVisible('#map canvas[data-view=chart]')
         await assertVisible('.pin')
-        const max = Number(await $('#scrub').getAttribute('max'))
-        await fc.assert(fc.asyncProperty(fc.integer({min:0,max}),async i=>{
-          await $('#scrub').evaluate((node,n)=>{
+        // Source archives have no .git. Test recovery independently of the demo's length.
+        await fc.assert(fc.asyncProperty(fc.integer({min:1,max:64}),fc.nat(),async (length,seed)=>{
+          await importFile(file(fixture(1,paths,length)))
+          await $('#modal').waitFor({state:'hidden'})
+          assert.equal(await engine(),'chart')
+          const bar = $('#scrub')
+          assert.equal(await bar.count(),Number(length>1))
+          if (length===1) return
+          const i = seed%length
+          await bar.evaluate((node,n)=>{
             node.value=n
             node.dispatchEvent(new Event('input',{bubbles:true}))
           },i)
-          assert.equal(await $('#scrub').inputValue(),String(i))
-          assert.equal(await engine(),'chart')
-        }),{numRuns:6})
+          assert.equal(await bar.inputValue(),String(i))
+        }),{numRuns:6,examples:[[1,0],[64,63]]})
       }
     }
     console.log('OK',width,locale,api.length,'mock API calls')

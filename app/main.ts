@@ -7,7 +7,7 @@ import { $, esc, t, fileCount, islandName, changeLanguage, download } from './ui
 import { panelHTML, results, type Panel } from './inspect.ts'
 import { openDialog, menu, guide, errorText, alternatives } from './dialogs.ts'
 import { github, Quota } from '../sources/github.ts'
-import { folder, drop, openJSON } from '../sources/local.ts'
+import { folder, drop, openJSON, snapshotFile } from '../sources/local.ts'
 import { zip } from '../sources/zip.ts'
 import { postcard } from './postcard.ts'
 
@@ -318,10 +318,13 @@ async function action(a: string, n = 0, path = '') {
       try { await navigator.clipboard.writeText(pane!.file!); toast(t('已复制路径','Path copied')) }
       catch { window.getSelection()?.selectAllChildren($('.path bdi')); toast(t('请复制选中的路径','Copy the selected path')) }
       break
-    case 'snapshot':
-      download(new Blob([JSON.stringify(data)],{type:'application/json'}),'GitIsles.isles.json')
+    case 'snapshot': {
+      const file = snapshotFile(data)
+      if (!file) return toast(t('快照超过 32 MiB，请打开更小的目录后导出。','Snapshot exceeds 32 MiB. Open a smaller folder to export.'))
+      download(file,file.name)
       toast(t('快照包含文件路径，分享前请检查。','Review the file paths before sharing.'))
       break
+    }
     case 'camera':
       try {
         const image = await postcard(view.capture(),context())
