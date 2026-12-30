@@ -1,5 +1,6 @@
 import type { Voyage, Entry, Frame } from './voyage.ts'
 import { language, languages } from './languages.ts'
+import { difference } from './history.ts'
 
 export type Point = { x: number; z: number }
 export type Lot = Point & { index: number; island: number; angle: number }
@@ -105,16 +106,14 @@ export function plan(voyage: Voyage, prefix = '', portrait = false): Plan {
 
 export type Parcel = { files: Entry[]; size: number; kind: number; floors: number; changed: boolean }
 export type Census = ReturnType<typeof census>
-export type Change = { path: string; from?: number; to?: number }
 
 export function census(plan: Plan, frame: Frame, before?: Frame) {
   const houses: Parcel[] = plan.lots.map(() => ({ files: [], kind: 0, size: 0, floors: 0, changed: false }))
   const towns = plan.islands.map(() => ({ count: 0, size: 0 }))
   const weights = new Float64Array(languages.length)
   const kinds = languages.map(() => 0)
-  const old = new Map(before?.files)
-  const changes: Change[] = []
-  let size = 0, count = 0, added = 0, resized = 0, removed = 0
+  const delta = before ? difference(plan,frame,before) : { changes:[],added:0,resized:0,removed:0,net:0 }
+  let size = 0, count = 0
   for (const entry of frame.files) {
     const [path, bytes] = entry
     const lot = plan.address.get(path)
@@ -126,18 +125,8 @@ export function census(plan: Plan, frame: Frame, before?: Frame) {
     town.count++
     count++
     size += bytes
-    if (before && old.get(path) !== bytes) {
-      if (old.has(path)) resized++
-      else added++
-      changes.push({path,from:old.get(path),to:bytes})
-      house.changed = true
-    }
-    old.delete(path)
   }
-  for (const [path,from] of old) if (plan.address.has(path)) {
-    removed++
-    changes.push({path,from})
-  }
+  for (const {path} of delta.changes) houses[plan.address.get(path)!.index].changed = true
   for (const house of houses) {
     if (!house.files.length) continue
     weights.fill(0)
@@ -149,5 +138,5 @@ export function census(plan: Plan, frame: Frame, before?: Frame) {
     house.kind = weights.indexOf(Math.max(...weights))
     house.floors = Math.min(7, 1 + Math.floor(Math.log2(1 + house.size / 950)))
   }
-  return { houses, towns, size, count, kinds, added, removed, resized, changes }
+  return { houses, towns, size, count, kinds, ...delta }
 }

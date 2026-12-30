@@ -150,6 +150,22 @@ try {
     await page.clock.resume()
     await act('changes')
     assert.equal(await $('.result').count(),paths.length)
+    await fc.assert(fc.asyncProperty(fc.integer({min:0,max:3}),fc.integer({min:0,max:3}),async (a,b)=>{
+      // Display labels start at 1, option values at 0. Match the value explicitly.
+      await $('#from').selectOption({value:String(a)})
+      await $('#to').selectOption({value:String(b)})
+      assert.equal(await $('#from').inputValue(),String(a))
+      assert.equal(await $('#to').inputValue(),String(b))
+      assert.equal(await $('.result').count(),a===b?0:paths.length)
+      const net = (b-a)*paths.length
+      assert.equal(await $('.delta strong').innerText(),(net<0?'−':net>0?'+':'')+Math.abs(net)+' B')
+      await act('swap')
+      assert.equal(await $('#from').inputValue(),String(b))
+      assert.equal(await $('#to').inputValue(),String(a))
+      assert.equal(await $('#scrub').inputValue(),String(a))
+    }),{numRuns:6,examples:[[0,1],[3,0],[2,2]]})
+    await $('#from').selectOption({value:'0'})
+    await $('#to').selectOption({value:'2'})
     await $('.result').first().click()
     assert.equal(await $('.chart button').count(),4)
     await esc()

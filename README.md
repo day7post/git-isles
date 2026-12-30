@@ -51,7 +51,7 @@ Drop the output on the map. This one-shot command checks that the repository is 
 
 - **A stable address.** The layout uses the union of paths across the selected history. A building can disappear and return to the same lot. Changing scope or orientation can redraw the layout.
 - **A bounded skyline.** Above 12 groups, smaller folders share the last island. Above 28 lots per island, buildings hold groups of files. Search and the inspector still show individual paths.
-- **A size history.** Additions, removals and size changes are counted between sampled frames. Same-size edits are invisible. Renames appear as removal and addition.
+- **Compare any two snapshots.** Click the commit above the slider. Choose **From** and **To**, then swap them to reverse the comparison. The panel lists additions, removals, size changes and the net byte difference. Same-size edits are invisible. Renames appear as removal and addition.
 - **A second renderer.** Without WebGL2, the Canvas chart uses the same addresses, timeline, search and exports. The map respects reduced motion.
 
 Drag to orbit, use the wheel or pinch to zoom, and Shift-drag or move two fingers to pan. The arrow keys rotate, **+ / −** zoom, **[ / ]** step through history and **R** resets the view. Press **?** for the guide.

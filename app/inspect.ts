@@ -3,12 +3,13 @@ import { language, languages } from '../atlas/languages.ts'
 import { bytes, type Voyage, type Entry } from '../atlas/voyage.ts'
 import type { Plan, Census } from '../atlas/plan.ts'
 import { fileLink } from '../sources/github.ts'
+import { trend, describeChange, signedBytes, type Difference } from '../atlas/history.ts'
 
 export type Panel = {
   file?: string; island?: number; lot?: number; kind?: number; types?: boolean
-  query: string; limit: number; changes?: boolean
+  query: string; limit: number; base?: number
 }
-export type Context = { data: Voyage; map: Plan; state: Census; index: number; remote: boolean }
+export type Context = { data: Voyage; map: Plan; state: Census; index: number; remote: boolean; diff: Difference }
 const dot = (i: number) => `<u style="background:${languages[i].color}"></u>`
 const title = (label: string, back = false) => `<div class="panel-title">
   ${back ? btn('back','left',t('返回','Back')) : ''}
@@ -19,7 +20,7 @@ function detail(path: string, { data, map, index, remote, state }: Context) {
   const house = state.houses[lot.index]
   const parent = path.slice(0,path.lastIndexOf('/')+1)
   const kind = language(path)
-  const sizes = data.frames.map(f => f.files.find(([p]) => p === path)?.[1])
+  const sizes = trend(data,path)
   const largest = Math.max(1,...sizes.map(n=>n??0))
   const absent = t('此时还没有这个文件，或已移除','File absent at this commit')
   const size = sizes[index]
@@ -46,6 +47,29 @@ function detail(path: string, { data, map, index, remote, state }: Context) {
     </div>`
 }
 
+function endpoints(base: number, { data,index,diff }: Context) {
+  const {added,removed,resized,net} = diff
+  const pick = (from: boolean) => {
+    const label = from ? t('起点','From') : t('终点','To')
+    const value = from ? base : index
+    return `<label>${label}<select id="${from?'from':'to'}">
+      ${from ? '<option value="-1">'+t('空目录','Empty tree')+'</option>' : ''}
+      ${data.frames.map(({id,at},i)=>{
+        const note = id?.slice(0,7) ?? (at===undefined?'':new Date(at*1000).toISOString().slice(0,10))
+        return `<option value="${i}" ${value===i?'selected':''}>${i+1}${note?' · '+note:''}</option>`
+      }).join('')}</select></label>`
+  }
+  return `<div class="endpoints">${pick(true)}
+      ${base<0 ? icon('right') : btn('swap','swap',t('交换起点与终点','Swap snapshots'))}
+      ${pick(false)}</div>
+    <div class="delta" role="status">
+      <b title="${t('新增','Added')}">+${added}</b>
+      <b title="${t('大小变化','Resized')}">Δ${resized}</b>
+      <b title="${t('移除','Removed')}">−${removed}</b>
+      <strong title="${t('大小净变化','Net size change')}">${signedBytes(net)}</strong>
+    </div>`
+}
+
 export function panelHTML(p: Panel, ctx: Context) {
   const { map, state } = ctx
   if (p.file) return detail(p.file,ctx)
@@ -53,26 +77,26 @@ export function panelHTML(p: Panel, ctx: Context) {
     `<div class="scroll kinds">${state.kinds.map((n,i)=>({n,i})).filter(k=>k.n).sort((a,b)=>b.n-a.n)
       .map(({i,n})=>`<button data-action="kind" data-index="${i}">${dot(i)}${languages[i].name}<small>${n}</small></button>`).join('')}</div>`
   const island = p.island === undefined ? null : map.islands[p.island]
-  const heading = p.changes ? t('快照变化','Snapshot changes') : p.kind !== undefined ? languages[p.kind].name :
+  const heading = p.base!==undefined ? t('对比快照','Compare snapshots') : p.kind !== undefined ? languages[p.kind].name :
     island ? islandName(island) : t('查找文件','Find file')
   return `${title(heading,p.kind!==undefined)}
     ${island?.key ? btn('drill','folder',t('单独查看这个目录','Explore this folder'),true,'drill') : ''}
-    ${p.changes ? `<p>${ctx.index ? t('与上一个快照相比，新增、移除或大小变化的文件。','Paths added, removed or resized since the previous snapshot.') : t('第一个快照中的文件。','Files in the first snapshot.')}</p>` : ''}
+    ${p.base!==undefined ? endpoints(p.base,ctx) : ''}
     <div class="searchbox">${icon('search')}
       <input type="search" id="filter" placeholder="${t('搜索名称或路径','Search by name or path')}" aria-label="${t('搜索名称或路径','Search by name or path')}" value="${esc(p.query)}" autocomplete="off" spellcheck="false">
     </div>
     <div id="results" class="scroll">${results(p,ctx)}</div>`
 }
 
-export function results(p: Panel, { map, state, data, index }: Context) {
+export function results(p: Panel, { map, state, data, index, diff }: Context) {
   const query = p.query.trim().toLowerCase()
-  if (p.changes && index) {
-    const changes = state.changes.filter(item=>!query || item.path.toLowerCase().includes(query))
-    if (!changes.length) return `<p>${t('没有匹配的变化。','No matching changes.')}</p>`
+  if (p.base!==undefined) {
+    const changes = query ? diff.changes.filter(item=>item.path.toLowerCase().includes(query)) : diff.changes
+    if (!changes.length) return `<p>${query ? t('没有匹配的变化。','No matching changes.') : t('路径和文件大小都没有变化。','All paths and sizes match.')}</p>`
     return `<small class="count">${fileCount(changes.length)}</small>` +
       changes.slice(0,p.limit).map(({path,from,to})=>{
         const sign = from === undefined ? '+' : to === undefined ? '−' : 'Δ'
-        const label = [from,to].map(n=>n===undefined?'—':bytes(n)).join(' → ')
+        const label = describeChange({path,from,to})
         return `<button class="result" data-action="file" data-path="${esc(path)}">
           <strong>${sign}</strong><span><bdi>${esc(path)}</bdi><small>${label}</small></span>${icon('right')}</button>`
       }).join('')+(changes.length>p.limit ? btn('more','plus',t('显示更多','Show more'),true,'drill') : '')

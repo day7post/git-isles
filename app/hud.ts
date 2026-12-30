@@ -142,7 +142,7 @@ export function timeline(data: Voyage, state: Census, index: number, playing: bo
   $('.date span').textContent = at
   const counts = [state.added,state.resized,state.removed].map((n,i)=>n ? ['+','Δ','−'][i]+n : '').filter(Boolean)
   $('.date b').textContent = index ? counts.join('  ') : ''
-  $('.date').title = t('查看快照变化','See snapshot changes')
+  $('.date').title = t('对比快照','Compare snapshots')
   $('#play').innerHTML = playing ? btn('play','pause',t('暂停','Pause')) : btn('play','play',t('播放历史','Play history'))
   const input = $<HTMLInputElement>('#scrub')
   input.max = String(last)

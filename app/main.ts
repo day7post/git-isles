@@ -1,5 +1,6 @@
 import { readVoyage, bytes, type Voyage } from '../atlas/voyage.ts'
 import { plan, census, type Plan, type Census } from '../atlas/plan.ts'
+import { difference, type Difference } from '../atlas/history.ts'
 import { createWorld } from '../world/view.ts'
 import type { Hit } from '../world/input.ts'
 import { shell, legend, timeline, labelIslands, moveLabels } from './hud.ts'
@@ -24,7 +25,8 @@ function measure(i: number) {
   return frames.get(i)!
 }
 let pane: Panel | null = null, playback = 0, toastTimer = 0
-const context = () => ({ data, map, state, index, remote })
+let comparison: Difference | undefined
+const context = () => ({ data, map, state, index, remote, diff:comparison ?? state })
 const view = createWorld($('#map'),{ tap,hover,draw: moveLabels })
 const { camera, options } = view
 
@@ -95,6 +97,9 @@ function selection() {
 
 function drawPanel() {
   if (!pane) return
+  const base = pane.base
+  comparison = base===undefined || pane.file || (base>=0 && base===index-1) ?
+    undefined : difference(map,data.frames[index],data.frames[base])
   panel.hidden = false
   panel.innerHTML = panelHTML(pane,context())
   document.body.classList.add('panel-open')
@@ -111,6 +116,7 @@ function inspect(p: Partial<Panel>={}, focus = false) {
 function closePanel(reset = true) {
   if (!pane) return
   pane = null
+  comparison = undefined
   panel.hidden = true
   panel.replaceChildren()
   document.body.classList.remove('panel-open')
@@ -299,7 +305,15 @@ async function action(a: string, n = 0, path = '') {
     case 'frame': travel(n); break
     case 'search': case 'all': inspect({},true); break
     case 'types': inspect({ types:true }); break
-    case 'changes': inspect({changes:true}); break
+    case 'changes': inspect({base:index-1}); break
+    case 'swap':
+      if (pane?.base!==undefined && pane.base>=0) {
+        const target = pane.base
+        pane.base = index
+        travel(target)
+        $('[data-action=swap]')?.focus()
+      }
+      break
     case 'kind': inspect({ kind:n }); break
     case 'island': tap({ island:n }); break
     case 'file': openFile(path); break
@@ -343,6 +357,17 @@ document.addEventListener('click',e=>{
     if (e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom) dismiss()
   }
 })
+document.addEventListener('change',e=>{
+  const field = e.target
+  if (!(field instanceof HTMLSelectElement) || pane?.base===undefined) return
+  pause()
+  pane.limit = 60
+  if (field.id==='from') {
+    pane.base = Number(field.value)
+    drawPanel()
+  } else if (field.id==='to') travel(Number(field.value))
+  $('#'+field.id)?.focus()
+})
 document.addEventListener('input',e=>{
   const el = e.target as HTMLInputElement
   if (el.id === 'name' || el.id === 'recent') {
@@ -373,7 +398,8 @@ window.addEventListener('keydown',e=>{
     return
   }
   // A dragged timeline keeps focus. Preserve its native arrow controls and let shortcuts through.
-  if (e.target instanceof HTMLInputElement && (e.target.id!=='scrub' || e.key.startsWith('Arrow'))) return
+  if (e.target instanceof HTMLSelectElement ||
+    e.target instanceof HTMLInputElement && (e.target.id!=='scrub' || e.key.startsWith('Arrow'))) return
   if (e.target instanceof HTMLButtonElement && e.key===' ') return
   if (e.key.startsWith('Arrow')) {
     camera.orbit(e.key==='ArrowRight' ? -22 : e.key==='ArrowLeft' ? 22 : 0,

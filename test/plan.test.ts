@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as fc from 'fast-check'
 import { plan, census, MAX_ISLANDS, MAX_LOTS } from '../atlas/plan.ts'
 import type { Voyage, Entry } from '../atlas/voyage.ts'
+import { trend, difference, describeChange, signedBytes } from '../atlas/history.ts'
 
 const path = fc.tuple(fc.constantFrom('', 'src/', 'src/test/', '海港/', 'constructor/', '__proto__/'),
   fc.nat(16), fc.constantFrom('.md', '.ts', '.py')).map(([dir, n, ext]) => dir + n + ext)
@@ -53,6 +54,38 @@ test('the census conserves paths, languages and bytes including zero-length addi
     assert.ok(c.houses.every(h => h.files.length ? h.floors > 0 && h.floors <= 7 : h.floors === 0))
   }))
 })
+
+test('a one-byte resize stays visible even when both rounded sizes match', () =>
+  fc.assert(fc.property(fc.integer({min:0,max:2**36-1}),from=>{
+    const to = from+1
+    for (const [a,b] of [[from,to],[to,from]]) {
+      const text = describeChange({path:'a',from:a,to:b})
+      const [old,next] = text.split(' → ')
+      assert.notEqual(old,next)
+      if (next.startsWith(old+' ')) assert.ok(text.endsWith('('+signedBytes(b-a)+')'))
+    }
+  })))
+
+test('range swaps reverse every path, and byte deltas compose across arbitrary endpoints', () =>
+  fc.assert(fc.property(files,files,files,fc.constantFrom('', 'src/', '海港/'), (a,b,c,prefix)=>{
+    const data: Voyage = { v:1,name:'compare',frames:[a,b,c].map(files=>({files})) }
+    const m=plan(data,prefix)
+    const between=(i:number,j:number)=>difference(m,data.frames[j],data.frames[i])
+    const ac=between(0,2), ca=between(2,0)
+    assert.equal(ac.net,between(0,1).net+between(1,2).net)
+    assert.equal(ac.net+ca.net,0)
+    assert.equal(ac.added,ca.removed)
+    assert.equal(ac.resized,ca.resized)
+    assert.equal(ac.removed,ca.added)
+    assert.deepEqual(new Map(ac.changes.map(p=>[p.path,[p.from,p.to]])),
+      new Map(ca.changes.map(p=>[p.path,[p.to,p.from]])))
+    assert.equal(between(0,0).changes.length,0)
+    assert.equal(between(-1,2).net,census(m,data.frames[2]).size)
+    for (const path of m.address.keys()) {
+      const expected = [a,b,c].map(rows=>rows.find(([p])=>p===path)?.[1])
+      assert.deepEqual(trend(data,path),expected)
+    }
+  })))
 
 test('crowded trees remain bounded, every street fits its shore, no two shores meet', () => {
   return fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 120 }), { minLength: 1, maxLength: 30 }), fc.boolean(), (counts, portrait) => {

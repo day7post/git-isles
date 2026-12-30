@@ -1,6 +1,7 @@
 import type { Island } from '../atlas/plan.ts'
 
 const paths = {
+  swap: 'M4 8h16l-4-4M20 16H4l4 4',
   search: 'M20.6 20.6 16 16 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
   plus: 'M5 12h14 M12 5v14', minus: 'M5 12h14', close: 'm6 6 12 12M18 6 6 18',
   down: 'm6 9 6 6 6-6', right: 'm9 6 6 6-6 6', left: 'm15 6-6 6 6 6',
