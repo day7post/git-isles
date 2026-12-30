@@ -1,4 +1,5 @@
 import { chromium } from 'playwright'
+import * as fc from 'fast-check'
 import { strict as assert } from 'node:assert'
 import { pathToFileURL } from 'node:url'
 import { readFile, mkdir } from 'node:fs/promises'
@@ -16,8 +17,11 @@ await mkdir('test-results',{recursive:true})
 try {
   for (const [width,height,locale] of [[1440,900,'en-US'],[390,844,'zh-CN']]) {
     const phone = width < 700
-    const page = await browser.newPage({ viewport:{width,height},locale,hasTouch:phone })
-    page.setDefaultTimeout(8000)
+    const page = await browser.newPage({ viewport:{width,height},locale,hasTouch:phone,
+      reducedMotion: process.env.CI ? 'reduce' : 'no-preference' })
+    const epoch = Date.now()
+    await page.clock.install({time:new Date(epoch)})
+    page.setDefaultTimeout(process.env.CI ? 30000 : 8000)
     page.on('pageerror',e=>errors.push(e.message))
     page.on('console',msg=>{ if (msg.type()==='error' && !msg.text().includes('403')) errors.push(msg.text()) })
     const $ = sel => page.locator(sel)
@@ -77,12 +81,24 @@ try {
     assert.equal(await $('.pin').count(),3)
     assert.equal(await $('img').count(),0)
     assert.equal(await $('#scrub').inputValue(),'3')
-    await act('play')
-    assert.equal(await $('#scrub').inputValue(),'0')
-    await page.waitForFunction(()=>document.querySelector('#scrub').value==='1')
-    await act('play')
-    await act('next')
-    assert.equal(await $('#scrub').inputValue(),'2')
+    // Browser rendering time varies widely on software GPUs. Advance only the app clock.
+    await page.clock.pauseAt(new Date(epoch+3600000))
+    await fc.assert(fc.asyncProperty(fc.integer({ min:1,max:1349 }), async delay=>{
+      await act('play')
+      assert.equal(await $('#scrub').inputValue(),'0')
+      await page.clock.fastForward(delay)
+      assert.equal(await $('#scrub').inputValue(),'0')
+      await page.clock.fastForward(1350-delay)
+      assert.equal(await $('#scrub').inputValue(),'1')
+      await act('play')
+      await page.clock.fastForward(2700+delay)
+      assert.equal(await $('#scrub').inputValue(),'1')
+      await act('next')
+      assert.equal(await $('#scrub').inputValue(),'2')
+      await act('next')
+    }),{ numRuns:3 })
+    await act('prev')
+    await page.clock.resume()
     await act('changes')
     assert.equal(await $('.result').count(),paths.length)
     await $('.result').first().click()
