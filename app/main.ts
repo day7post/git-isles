@@ -369,7 +369,9 @@ window.addEventListener('keydown',e=>{
     else camera.reset()
     return
   }
-  if (e.target instanceof HTMLInputElement || (e.target instanceof HTMLButtonElement && e.key===' ')) return
+  // A dragged timeline keeps focus. Preserve its native arrow controls and let shortcuts through.
+  if (e.target instanceof HTMLInputElement && (e.target.id!=='scrub' || e.key.startsWith('Arrow'))) return
+  if (e.target instanceof HTMLButtonElement && e.key===' ') return
   if (e.key.startsWith('Arrow')) {
     camera.orbit(e.key==='ArrowRight' ? -22 : e.key==='ArrowLeft' ? 22 : 0,
       e.key==='ArrowUp' ? 16 : e.key==='ArrowDown' ? -16 : 0)

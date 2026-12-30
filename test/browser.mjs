@@ -81,7 +81,7 @@ try {
     // The same model is usable with or without a live GPU. No URL reload or data request.
     const engine = () => $('#map canvas').getAttribute('data-view')
     const initial = await engine()
-    const place = async () => [await $('#scrub').inputValue(),await $('.path bdi').innerText()]
+    const place = async () => [await $('#scrub').evaluateAll(nodes=>nodes[0]?.value),await $('.path bdi').innerText()]
     const saved = await place()
     await page.keyboard.press('m')
     const capable = initial==='3d' || await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))
@@ -111,6 +111,27 @@ try {
     assert.equal(await $('#scrub').inputValue(),'3')
     // Browser rendering time varies widely on software GPUs. Advance only the app clock.
     await page.clock.pauseAt(new Date(epoch+3600000))
+    // A source archive has one frame. Exercise the full keyboard path on generated history.
+    await fc.assert(fc.asyncProperty(fc.integer({min:0,max:3}),fc.boolean(),async (start,right)=>{
+      const bar = $('#scrub')
+      await bar.focus()
+      await bar.press('Home')
+      for (let i=0;i<start;i++) await bar.press('ArrowRight')
+      await bar.press(right?'ArrowRight':'ArrowLeft')
+      const frame = Math.max(0,Math.min(3,start+(right?1:-1)))
+      assert.equal(await bar.inputValue(),String(frame))
+      await page.keyboard.press('Space')
+      await page.clock.fastForward(1350)
+      assert.equal(await bar.inputValue(),String(frame===3?1:frame+1))
+      await page.keyboard.press('/')
+      await assertVisible('#filter')
+      const query = 'm n / ? [ ]'
+      await page.keyboard.type(query)
+      assert.equal(await $('#filter').inputValue(),query)
+      assert.equal(await engine(),initial)
+      await esc()
+      await bar.press('End')
+    }),{numRuns:4})
     await fc.assert(fc.asyncProperty(fc.integer({ min:1,max:1349 }), async delay=>{
       await act('play')
       assert.equal(await $('#scrub').inputValue(),'0')
