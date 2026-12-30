@@ -35,6 +35,7 @@ function shoals(shores: V[][]) {
 export function ocean(shores: V[][], mirror: Texture) {
   const { map, extent } = shoals(shores)
   const uniforms = { mirror: { value: mirror }, reef: { value: map }, width: { value: 2*extent },
+    weather:{value:0},
     time: { value: 0 }, night: { value: 0 }, wakes:{value:Array.from({length:3},()=>new Vector4())} }
   const surface = new ShaderMaterial({
     uniforms,
@@ -49,7 +50,7 @@ export function ocean(shores: V[][], mirror: Texture) {
     `,
     fragmentShader: `
       uniform sampler2D reef, mirror;
-      uniform float time, night, width;
+      uniform float time, night, width, weather;
       uniform vec4 wakes[3];
       varying vec2 sea;
       varying vec2 screen;
@@ -111,6 +112,23 @@ export function ocean(shores: V[][], mirror: Texture) {
         water += mix(vec3(0.15,0.27,0.28),vec3(0.09,0.25,0.37),night)
           * (sparkle*1.85 + smoothstep(.8,.95,ripples)*0.31);
         water = mix(water,mix(vec3(.95,1.,1.),vec3(.34,.79,.88),night),clamp(foam,0.,1.)*0.89);
+        if (weather > .5) {
+          float frost = step(1.5,weather);
+          vec3 grey = mix(vec3(.27,.45,.56),vec3(.035,.091,.18),night);
+          vec3 ice = mix(vec3(.48,.74,.86),vec3(.098,.24,.4),night);
+          water = mix(water,mix(grey,ice,frost),.38+.15*cloud);
+          if (frost < .5) {
+            vec2 cell = sea*1.16;
+            float seed = hash(floor(cell));
+            float life = fract(time*(.92+seed*.74)+seed*28.);
+            vec2 jitter = fract(seed*vec2(19.13,71.21))-.5;
+            float r = length(fract(cell)-.5-jitter*.43);
+            float drop = abs(r-.27*life);
+            float edge = max(.028,fwidth(r)*.79);
+            float ring = 1.-smoothstep(0.,edge,drop);
+            water += vec3(.26,.37,.45)*ring*(1.-life)*step(.67,seed)*(.58-.24*night);
+          }
+        }
         gl_FragColor = vec4(water,1.);
       }
     `,

@@ -47,6 +47,12 @@ The [fleet](../atlas/lane.ts) uses 128 unit normals. For each normal `u`, choose
 
 Local imports use metadata only. The viewer contacts GitHub's API when a public project is requested. A public tree marked as truncated is rejected. The browser omits credentials, rejects redirects and constructs links only for repositories opened as public. A snapshot may still disclose a project name, paths, sizes, times and commit IDs. Review it before sharing.
 
+## The weather leaves the data alone
+
+Weather changes drawing state only. The 3D renderer moves 4,608 particles in one draw call and hides them during reflection passes. On the first snowfall it caches two ground palettes. The blend depends on height and upward surface normal, leaving sheer cliff faces uncovered. Thaw copies the original floats back into the same GPU attribute. [Generated tests](../test/weather.test.ts) exercise arbitrary freeze and thaw sequences. An independent strip of snow on each ridge leaves the language tint on the eaves.
+
+Both renderers advance from the same clock. Pausing ambient motion stops wave, light, ship and precipitation time while preserving deliberate navigation and timeline controls.
+
 ## Reproduce the measurements
 
 Recorded on [726a7db](https://github.com/day7post/git-isles/commit/726a7db32a80a3fed3053afa1093d4dd26c76476) with Node 24.22.1 and a Ryzen 9 8945HX. `npm run bench` checks identical outputs, warms up twice and reports medians across nine runs. The path and history timings below exclude index construction.

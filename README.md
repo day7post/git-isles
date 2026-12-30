@@ -20,6 +20,8 @@ The map opens on the very repository you're reading. Each release rebuilds that 
 
 [Watch the orbit in motion · animated WebP](docs/voyage.webp) · [See the mobile file inspector](docs/phone.webp)
 
+**Change the weather.** Press **W** for clear skies, rain or snow. Watch the wake behind each sailboat in daylight, then turn on the beacon with **N**. Snow collects on roof ridges, leaving the file type visible. Try [a rainy crossing](https://day7post.github.io/git-isles/?weather=rain&lang=en) or [a winter night](https://day7post.github.io/git-isles/?weather=snow&night=1&lang=en).
+
 ## Bring a repository
 
 | Source | What you get |

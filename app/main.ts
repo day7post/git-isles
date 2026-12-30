@@ -6,7 +6,8 @@ import type { Hit } from '../world/input.ts'
 import { shell, legend, timeline, labelIslands, moveLabels } from './hud.ts'
 import { $, esc, t, fileCount, islandName, changeLanguage, download } from './ui.ts'
 import { panelHTML, results, type Panel } from './inspect.ts'
-import { openDialog, menu, guide, errorText, alternatives } from './dialogs.ts'
+import { openDialog, menu, guide, errorText, alternatives, weatherName } from './dialogs.ts'
+import { conditions, cycle } from '../atlas/climate.ts'
 import { github, Quota } from '../sources/github.ts'
 import { folder, drop, openJSON, snapshotFile } from '../sources/local.ts'
 import { zip } from '../sources/zip.ts'
@@ -40,6 +41,7 @@ function toast(message: string) {
 
 function showHUD() {
   document.body.classList.toggle('night',options.night)
+  document.body.dataset.weather = options.weather
   shell(data.name,prefix,options.night)
   labelIslands(map,state)
   legend(state)
@@ -269,7 +271,7 @@ function toggleView() {
 }
 
 function settings() {
-  dialog(menu(options.night,options.motion,!document.body.classList.contains('no-pins'),view.flat))
+  dialog(menu(options.night,options.motion,!document.body.classList.contains('no-pins'),view.flat,options.weather))
 }
 
 async function action(a: string, n = 0, path = '') {
@@ -291,6 +293,11 @@ async function action(a: string, n = 0, path = '') {
     case 'language': changeLanguage(); showHUD(); drawPanel(); break
     case 'labels': document.body.classList.toggle('no-pins'); break
     case 'motion': view.motion(); break
+    case 'weather': case 'cycle':
+      view.weather(a==='cycle' ? cycle(options.weather) : conditions[n])
+      document.body.dataset.weather = options.weather
+      toast(weatherName(options.weather))
+      break
     case 'engine': {
       const before = view.flat
       view.toggle()
@@ -387,7 +394,7 @@ document.addEventListener('input',e=>{
 })
 
 const shortcuts: Record<string,string> = { '/':'search', ' ':'play', 'n':'night', 'r':'reset', '+':'in',
-  '=':'in', '-':'out', 'h':'fit', 'm':'engine', '?':'help', '[':'prev', ']':'next' }
+  '=':'in', '-':'out', 'h':'fit', 'm':'engine', 'w':'cycle', '?':'help', '[':'prev', ']':'next' }
 window.addEventListener('keydown',e=>{
   if (modal.open || e.metaKey || e.altKey || e.ctrlKey || e.isComposing) return
   if (e.key === 'Escape') {

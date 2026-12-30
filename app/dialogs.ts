@@ -1,5 +1,6 @@
 import { t, btn, icon, esc, LOGO } from './ui.ts'
 import { Quota, repoName } from '../sources/github.ts'
+import { conditions, type Weather } from '../atlas/climate.ts'
 
 const close = () => btn('dismiss','close',t('关闭','Close'))
 const heading = (label: string) => `<div class="panel-title">${LOGO}<h2 id="heading">${label}</h2>${close()}</div>`
@@ -24,7 +25,10 @@ export function openDialog(name = '') {
       ${btn('help','info',t('使用说明','Guide'),true)}</footer>`
 }
 
-export function menu(night: boolean, motion: boolean, labels: boolean, flat: boolean) {
+export const weatherName = (kind: Weather) => kind==='clear' ? t('晴朗','Clear') :
+  kind==='rain' ? t('海雨','Rain') : t('初雪','Snow')
+
+export function menu(night: boolean, motion: boolean, labels: boolean, flat: boolean, weather: Weather) {
   return `${heading(t('地图选项','Map options'))}<div class="actions">
     ${btn('open','folder',t('打开项目','Open repository'),true)}
     ${btn('camera','camera',t('保存明信片','Save postcard'),true)}
@@ -32,6 +36,10 @@ export function menu(night: boolean, motion: boolean, labels: boolean, flat: boo
     ${location.protocol === 'https:' ? `<a href="./" download="GitIsles.html">${icon('download')}${t('下载离线版','Download offline app')}</a>` : ''}
     ${btn('types','list',t('按文件类型浏览','Browse by file type'),true)}
     <hr>
+    <div class="weather" role="group" aria-label="${t('天气','Weather')}">
+      ${conditions.map((kind,i)=>`<button type="button" data-action="weather" data-index="${i}" aria-pressed="${kind===weather}">
+        ${icon(kind==='clear'?'sun':kind)}${weatherName(kind)}</button>`).join('')}
+    </div>
     ${btn('night',night?'sun':'moon',night?t('切换到白天','Switch to day'):t('切换到夜晚','Switch to night'),true)}
     ${btn('engine',flat?'cube':'compass',flat?t('切换到三维群岛','Switch to 3D islands'):t('切换到二维海图','Switch to nautical chart'),true)}
     ${btn('labels','label',labels?t('隐藏岛名','Hide labels'):t('显示岛名','Show labels'),true)}
@@ -57,7 +65,8 @@ export function guide() {
       <dt>${t('平移','Pan')}</dt><dd>${t('双指拖动或 Shift 拖动','Two fingers or Shift + drag')}</dd>
       <dt>${t('方向 / 缩放 / 重置','Orbit / zoom / reset')}</dt><dd>← ↑ ↓ →　 ±　 R</dd>
       <dt>${t('搜索 / 播放 / 昼夜','Search / play / night')}</dt><dd>/　 Space　 N</dd>
-      <dt>${t('切换海图 / 沉浸模式 / 返回','Map style / hide controls / back')}</dt><dd>M　 H　 Esc</dd>
+      <dt>${t('天气 / 切换海图','Weather / map style')}</dt><dd>W　 M</dd>
+      <dt>${t('沉浸模式 / 返回','Hide controls / back')}</dt><dd>H　 Esc</dd>
     </dl>
     <p>${t('只在主动打开公开仓库时连接 GitHub API。快照包括文件路径和大小，分享前请检查。','Only opening a public repo contacts the GitHub API. Snapshots include paths and sizes. Review them before sharing.')}</p>
     <footer>${btn('open','folder',t('打开项目','Open repository'),true)}${btn('dismiss','right',t('回到地图','Back to map'),true)}</footer>`

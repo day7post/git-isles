@@ -13,6 +13,7 @@ export function village(plan: Plan, surface: Material, windows: Material) {
   const detailed = plan.lots.length <= 120
   const base = new Batch(), body = new Batch(), cap = new Batch(), tiles = new Batch()
   const trim = new Batch(), glass = new Batch(), shop = new Batch(), balcony = new Batch()
+  const snow = new Batch()
   const white = 0xffffff
   base.box('#dacbad',0,0.01,0,1.19,0.05,1.04)
   base.box(stone,0,0.055,0,1.05,0.12,0.89)
@@ -27,6 +28,8 @@ export function village(plan: Plan, surface: Material, windows: Material) {
     const a = side*0.5
     cap.face(chalk,[a,0,0.42*side],[a,0,-0.42*side],[a,0.39,0])
     const p: V = [-side*0.59,0.05,side*0.51], q: V = [side*0.59,0.05,side*0.51]
+    // Snow catches on the ridge. Leave the lower tiles visible as the language key.
+    snow.face('#f3fcff',[p[0],.308,.19*side],[q[0],.308,.19*side],[q[0],.445,0],[p[0],.445,0])
     tiles.face(white,p,q,[q[0],0.39,0],[p[0],0.39,0])
     tiles.face(white,q,p,[p[0],0.39,0],[q[0],0.39,0])
     if (detailed) for (let i=1; i<=3; i++) tiles.box(white,0,0.38-i*0.085,i*p[2]/4,1.17,0.024,0.033)
@@ -69,6 +72,9 @@ export function village(plan: Plan, surface: Material, windows: Material) {
   }
   const foot = instances(base), wall = instances(body), eaves = instances(cap), roof = instances(tiles)
   const lights = instances(glass,7,windows)
+  const capSnow = instances(snow)
+  const frost = meshes.at(-1)!
+  frost.visible = false
   const sill = detailed && instances(trim,7), porch = detailed && instances(balcony,3)
   const awning = detailed && instances(shop)
   const styles = plan.lots.map(lot => {
@@ -96,6 +102,7 @@ export function village(plan: Plan, surface: Material, windows: Material) {
       m[13] = y+height*scale
       eaves()
       roof(colors[h.kind])
+      capSnow()
       for (let i=0; i<h.floors; i++) {
         m[13] = y+(0.25+0.49*i)*scale
         lights()
@@ -108,5 +115,5 @@ export function village(plan: Plan, surface: Material, windows: Material) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     }
   }
-  return { meshes, update }
+  return { meshes, update, frost }
 }

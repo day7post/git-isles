@@ -1,6 +1,7 @@
 import { languages } from '../atlas/languages.ts'
 import { random, type Census, type Island, type Plan, type Point } from '../atlas/plan.ts'
 import { coast } from '../atlas/coast.ts'
+import type { Weather } from '../atlas/climate.ts'
 import { sailingLane } from '../atlas/lane.ts'
 import type { Camera } from './camera.ts'
 import type { Hit } from './input.ts'
@@ -87,7 +88,7 @@ function landmark(c: Pen, lighthouse: boolean, time: number, lift: number, night
 // A nautical chart drawn from the model, independent of the WebGL context.
 export function chart(canvas: HTMLCanvasElement, camera: Camera) {
   let islands: ReturnType<typeof art>[], lane: ReturnType<typeof sailingLane>, state: Census
-  let time = 0, night = false, mark: Hit|null = null
+  let time = 0, night = false, mark: Hit|null = null, weather: Weather = 'clear'
 
   function paint(target: HTMLCanvasElement) {
     const c = target.getContext('2d')!
@@ -101,8 +102,9 @@ export function chart(canvas: HTMLCanvasElement, camera: Camera) {
     }
     c.setTransform(dpi,0,0,dpi,0,0)
     const sea = c.createLinearGradient(0,0,0,height)
-    sea.addColorStop(0,night?'#123951':'#84dbd8')
-    sea.addColorStop(1,night?'#061d35':'#2287b0')
+    const snow = weather==='snow', wet = weather==='rain'
+    sea.addColorStop(0,night?'#123951':snow?'#addce7':wet?'#7bacba':'#84dbd8')
+    sea.addColorStop(1,night?'#061d35':snow?'#437caa':wet?'#2c607d':'#2287b0')
     c.fillStyle=sea
     c.fillRect(0,0,width,height)
     c.lineJoin='round'
@@ -165,7 +167,7 @@ export function chart(canvas: HTMLCanvasElement, camera: Camera) {
         c.translate(0,-level*h*lift)
         c.scale(1,depth)
         c.rotate(view.yaw)
-        c.fillStyle=color
+        c.fillStyle=snow && h===1 ? (night?'#7c9cc4':'#edfafd') : color
         c.fill(lawn)
         c.lineWidth=.105
         c.strokeStyle=h===1 ? (night?'#3e8e73':'#729943') : color
@@ -177,6 +179,7 @@ export function chart(canvas: HTMLCanvasElement, camera: Camera) {
         c.scale(tree.size,tree.size)
         fill(c,night?'#0f403d':'#246548',-.36,0,0,-1,.36,0)
         fill(c,night?'#24705b':'#448f4d',-.37,-.1,0,-1.1,0,-.1)
+        if (snow) fill(c,ivory,-.2,-.6,0,-1.11,.2,-.6)
       }
       let tower = index<2
       const center = ()=>{
@@ -196,7 +199,7 @@ export function chart(canvas: HTMLCanvasElement, camera: Camera) {
         c.fillRect(-.52,-h,1.04,h+.09)
         c.fillStyle=night?'#243953':'#e3c28e'
         c.fillRect(.26,-h,.26,h+.09)
-        c.fillStyle=night?'#ffd458':ink
+        c.fillStyle=night || wet ? '#ffd458' : ink
         for (let i=0;i<house.floors;i++) {
           const y=-h+(i+.38)*h/house.floors
           for (const x of [-.39,-.08,.32]) c.fillRect(x,y,.16,.18*lift)
@@ -208,8 +211,30 @@ export function chart(canvas: HTMLCanvasElement, camera: Camera) {
         c.stroke()
         fill(c,'#0d274943',.43,-h-r,.67,-h+.14,.2,-h+.14)
         fill(c,'#ffffff63',-.6,-h+.08,-.37,-h-r,.43,-h-r,-.26,-h-r+.1)
+        if(snow)fill(c,'#eaf9ff',-.47,-h-.71*r,-.39,-h-r,.43,-h-r,.51,-h-.71*r)
       }
       if(tower)center()
+    }
+    if (wet || snow) {
+      c.setTransform(dpi,0,0,dpi,0,0)
+      c.fillStyle='#f7fdffce'
+      c.strokeStyle='#dbf5ff99'
+      c.lineWidth=1.15
+      c.beginPath()
+      for(let i=0;i<width*height/1720;i++) {
+        const f=.56+rng()*.77
+        const x=((rng()*width-time*f*(wet?57:16))%width+width)%width
+        const y=(rng()*height+time*f*(wet?212:26))%height
+        if (wet) {
+          c.moveTo(x,y)
+          c.lineTo(x-2.3*f,y+8*f)
+        } else {
+          c.moveTo(x,y)
+          c.arc(x,y,1.55*f,0,tau)
+        }
+      }
+      if(wet)c.stroke()
+      else c.fill()
     }
   }
 
@@ -227,7 +252,8 @@ export function chart(canvas: HTMLCanvasElement, camera: Camera) {
       canvas.style.width=camera.width+'px'
       canvas.style.height=camera.height+'px'
     },
-    render(_step:number,elapsed:number,light:number,hit:Hit|null) {
+    render(_step:number,elapsed:number,light:number,hit:Hit|null,_hover:boolean,kind: Weather) {
+      weather=kind
       time=elapsed
       night=light>=0.5
       mark=hit

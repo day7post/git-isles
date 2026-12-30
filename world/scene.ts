@@ -10,6 +10,8 @@ import { landscape } from './terrain.ts'
 import { village, roofline } from './houses.ts'
 import { ocean } from './ocean.ts'
 import { traffic } from './traffic.ts'
+import { precipitation, snowCover } from './weather.ts'
+import type { Weather } from '../atlas/climate.ts'
 
 const day = new Color('#e3f1ff'), moon = new Color('#85acff')
 const warm = new Color('#ffedd2'), cool = new Color('#74afff')
@@ -86,9 +88,11 @@ export function model(canvas: HTMLCanvasElement, camera: Camera) {
   const ring = new Mesh(new RingGeometry(0.89,1,48),outline)
   const pin = new Mesh(new ConeGeometry(0.14,0.31,6),outline)
   const beam = lightCone(), beacon = glow()
+  const air = precipitation()
+  let cover: ReturnType<typeof snowCover>, season: Weather|undefined
   ring.rotation.x = -Math.PI/2
   pin.rotation.x = Math.PI
-  scene.add(sun,sky,shade,ring,pin,beam,beacon)
+  scene.add(sun,sky,shade,ring,pin,beam,beacon,air.drops)
   let plan: Plan, state: Census, sea: ReturnType<typeof ocean>, boats: ReturnType<typeof traffic>
   let fan: Mesh | null, land: Object3D[] = [], houses: ReturnType<typeof village>
   let elapsed = 0, growth = 0, dark = 0
@@ -129,6 +133,8 @@ export function model(canvas: HTMLCanvasElement, camera: Camera) {
     Object.assign(sun.shadow.camera,{ left: -reach, right: reach, top: reach, bottom: -reach, near: 0.1, far: 130 })
     sun.shadow.camera.updateProjectionMatrix()
     const terrain = landscape(plan,surface,lantern)
+    cover = snowCover(terrain.land.geometry)
+    season = undefined
     sea = ocean(terrain.shores,mirror.texture)
     boats = traffic(plan,surface,reach)
     fan = terrain.fan
@@ -163,7 +169,7 @@ export function model(canvas: HTMLCanvasElement, camera: Camera) {
     reflected.copy(camera.lens)
     reflected.position.y *= -1
     reflected.lookAt(camera.view.x,-1,camera.view.z)
-    shade.visible = sea.plane.visible = ring.visible = pin.visible = false
+    air.drops.visible = shade.visible = sea.plane.visible = ring.visible = pin.visible = false
     renderer.setRenderTarget(mirror)
     renderer.setClearAlpha(0)
     renderer.render(scene,reflected)
@@ -171,15 +177,25 @@ export function model(canvas: HTMLCanvasElement, camera: Camera) {
     shade.visible = sea.plane.visible = true
   }
 
-  function render(step: number, time: number, light: number, hit: Hit|null, hover: boolean) {
+  function render(step: number, time: number, light: number, hit: Hit|null, hover: boolean, weather: Weather) {
     elapsed = time
     dark = light
     renderer.info.reset()
+    const wet = weather==='rain', snow = weather==='snow'
+    if (season!==weather) {
+      season = weather
+      cover(snow)
+      houses.frost.visible = snow
+      sea.uniforms.weather.value = wet ? 1 : snow ? 2 : 0
+      renderer.shadowMap.needsUpdate = true
+      reflectedRevision = -1
+    }
     sky.color.lerpColors(day,moon,dark)
     sky.intensity = 1.55-0.98*dark
     sun.color.lerpColors(warm,cool,dark)
-    sun.intensity = 2.9-1.87*dark
-    windows.color.lerpColors(pane,gold,dark)
+    sun.intensity = (2.9-1.87*dark)*(wet?.44:snow?.76:1)
+    shade.material.opacity = wet?.17:.38
+    windows.color.lerpColors(pane,gold,Math.max(dark,wet?.57:snow?.25:0))
     beam.visible = dark > 0.015
     beacon.visible = beam.visible
     beacon.material.opacity = dark*0.87
@@ -200,6 +216,7 @@ export function model(canvas: HTMLCanvasElement, camera: Camera) {
       renderer.shadowMap.needsUpdate = true
     }
     reflect()
+    air.update(camera,weather,elapsed,renderer.getPixelRatio())
     marker(hit,hover)
     renderer.render(scene,camera.lens)
     displayed++
@@ -210,6 +227,7 @@ export function model(canvas: HTMLCanvasElement, camera: Camera) {
     const ratio = renderer.getPixelRatio()
     const w = camera.width, h = camera.height
     renderer.setPixelRatio(Math.min(3,3200/Math.max(w,h)))
+    air.update(camera,season!,elapsed,renderer.getPixelRatio())
     try {
       renderer.render(scene,camera.lens)
       copy.width = canvas.width
@@ -217,6 +235,7 @@ export function model(canvas: HTMLCanvasElement, camera: Camera) {
       copy.getContext('2d')!.drawImage(canvas,0,0)
     } finally {
       renderer.setPixelRatio(ratio)
+      air.update(camera,season!,elapsed,ratio)
       renderer.render(scene,camera.lens)
     }
     return copy

@@ -18,6 +18,8 @@
 
 [观看昼夜环绕实录 · 动态 WebP](voyage.webp) · [查看手机端文件详情](phone.webp)
 
+**换个天气。** 按 **W** 在晴朗、海雨和初雪之间切换，按 **N** 点亮灯塔。积雪只盖住屋脊，仍能看出屋顶代表的文件类型。试试 [雨中航行](https://day7post.github.io/git-isles/?weather=rain&lang=zh) 或 [海港雪夜](https://day7post.github.io/git-isles/?weather=snow&night=1&lang=zh)。
+
 ## 带上你的项目
 
 | 入口 | 能看到什么 |

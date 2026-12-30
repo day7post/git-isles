@@ -62,6 +62,17 @@ try {
     assert.equal(await $('html').getAttribute('lang'),phone?'zh-CN':'en')
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
     await shot('home')
+    const climate = () => $('body').getAttribute('data-weather')
+    const weather = await climate()
+    for (let i=0;i<3;i++) await page.keyboard.press('w')
+    assert.equal(await climate(),weather)
+    await act('menu')
+    await $('#modal [data-action=weather][data-index="2"]').click()
+    assert.equal(await climate(),'snow')
+    await page.waitForTimeout(200)
+    await shot('snow')
+    await page.keyboard.press('w')
+    assert.equal(await climate(),'clear')
     // A press must never move a label away from the pointer that activated it.
     for (const pin of await $('.pin:visible').all()) {
       const rect = await pin.boundingBox()
@@ -187,6 +198,8 @@ try {
     assert.equal(await $('#crumb').count(),0)
     await act('night')
     await page.waitForFunction(()=>document.body.classList.contains('night'))
+    await page.keyboard.press('w')
+    assert.equal(await climate(),'rain')
     const png = await download('camera')
     assert.equal(png.toString('ascii',1,4),'PNG')
     assert.ok(png.readUInt32BE(16) > width)
@@ -244,6 +257,8 @@ try {
     await assertVisible('.reveal')
     await esc()
     await assertVisible('header')
+    await page.keyboard.press('w')
+    assert.equal(await climate(),'snow')
     await shot('night')
     if (initial==='3d') {
       const supported = await page.evaluate(()=>{
