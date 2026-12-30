@@ -50,7 +50,7 @@ export function guide() {
     <p>${t('一座岛对应一个目录。点岛名看文件列表，点房子看文件。屋顶颜色表示类型，楼层随文件大小按对数增加。','Each island represents a folder. Select a label for its files or a building for details. Roofs indicate file type. Floors increase logarithmically with bytes.')}</p>
     <p>${t('超过 12 个分组时小目录共用一座岛。每座岛最多 28 栋建筑，大项目中多个文件会共用一栋。进入子目录可看更多细节。','Smaller folders share an island above 12 groups. Each island has up to 28 buildings. Larger projects group files. Open a subfolder for more detail.')}</p>
     <h3>${t('浏览历史','Time travel')}</h3>
-    <p>${t('拖动底部时间轴回看快照。点击文件详情里的柱状图跳转到对应提交。文件夹和 ZIP 只有一个时间点，完整历史采样可用仓库里的命令行工具。','Scrub the timeline or pick a bar in a file’s size chart to revisit a snapshot. Folders and ZIP files have one frame. The included CLI samples across local Git history.')}</p>
+    <p>${t('拖动时间轴回看历史。点提交编号，对比任意两个快照。点文件详情中的柱状图，跳到对应提交。文件夹和 ZIP 只有一帧，命令行工具可提取本地 Git 历史。','Scrub the timeline or pick a bar in a file’s size chart to revisit a snapshot. Select the commit number to compare two snapshots. Folders and ZIP files have one frame. The CLI samples local Git history.')}</p>
     <h3>${t('操作','Controls')}</h3>
     <dl>
       <dt>${t('旋转 / 缩放','Orbit / zoom')}</dt><dd>${t('拖动 / 滚轮或双指捏合','Drag / wheel or pinch')}</dd>

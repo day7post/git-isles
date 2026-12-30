@@ -82,4 +82,6 @@ Open [localhost:5188](http://127.0.0.1:5188/). Run `npm run build` to generate `
 
 The data pipeline lives in [sources](sources) and [atlas](atlas). The [world](world) renderer batches geometry, instances the buildings and shares the same camera math with the chart. [The interface](app) is plain TypeScript and CSS.
 
+[Read the engineering notes](docs/engineering.md) for the layout and sailing proofs, failure cases and reproducible performance measurements.
+
 [MIT](LICENSE) · Built with [Three.js](https://threejs.org/) and [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans). Third-party license notices travel with the HTML.

@@ -80,4 +80,6 @@ npm run dev
 
 从 [sources](../sources) 读入数据，[atlas](../atlas) 分配地址与统计变化，[world](../world) 批量绘制地形和建筑，[app](../app) 负责界面。两个渲染器共用相机投影。
 
+[工程笔记](engineering.md) 记录了岛屿布局和航线的数学推导、边界问题与性能测试方法。
+
 [MIT 许可证](../LICENSE) · 使用 [Three.js](https://threejs.org/) 和 [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans)。HTML 内附第三方许可声明。
