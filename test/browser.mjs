@@ -78,6 +78,27 @@ try {
     await $('.result[data-path="app/main.ts"]').click()
     assert.equal(await $('.path bdi').innerText(),'app/main.ts')
     await shot('file')
+    // The same model is usable with or without a live GPU. No URL reload or data request.
+    const engine = () => $('#map canvas').getAttribute('data-view')
+    const initial = await engine()
+    const place = async () => [await $('#scrub').inputValue(),await $('.path bdi').innerText()]
+    const saved = await place()
+    await page.keyboard.press('m')
+    const capable = initial==='3d' || await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))
+    assert.equal(await engine(),initial==='3d' || !capable ? 'chart' : '3d')
+    assert.deepEqual(await place(),saved)
+    await page.keyboard.press('m')
+    assert.equal(await engine(),initial)
+    assert.deepEqual(await place(),saved)
+    if (phone) {
+      await page.setViewportSize({width:844,height:390})
+      await page.waitForFunction(()=>document.querySelector('#map canvas').clientWidth===844)
+      assert.deepEqual(await place(),saved)
+      await shot('landscape')
+      await page.setViewportSize({width,height})
+      await page.waitForFunction(()=>document.querySelector('#map canvas').clientWidth===390)
+      assert.deepEqual(await place(),saved)
+    }
     if (await $('.chart button').count() > 1) {
       await $('.chart button').first().click()
       assert.equal(await $('#scrub').inputValue(),'0')
@@ -187,6 +208,27 @@ try {
     await esc()
     await assertVisible('header')
     await shot('night')
+    if (initial==='3d') {
+      const supported = await page.evaluate(()=>{
+        const gl = document.querySelector('#map canvas').getContext('webgl2')
+        const loss = gl.getExtension('WEBGL_lose_context')
+        loss?.loseContext()
+        return !!loss
+      })
+      if (supported) {
+        await assertVisible('#map canvas[data-view=chart]')
+        await assertVisible('.pin')
+        const max = Number(await $('#scrub').getAttribute('max'))
+        await fc.assert(fc.asyncProperty(fc.integer({min:0,max}),async i=>{
+          await $('#scrub').evaluate((node,n)=>{
+            node.value=n
+            node.dispatchEvent(new Event('input',{bubbles:true}))
+          },i)
+          assert.equal(await $('#scrub').inputValue(),String(i))
+          assert.equal(await engine(),'chart')
+        }),{numRuns:6})
+      }
+    }
     console.log('OK',width,locale,api.length,'mock API calls')
     await page.close()
   }

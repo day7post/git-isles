@@ -1,6 +1,6 @@
 import { readVoyage, bytes, type Voyage } from '../atlas/voyage.ts'
 import { plan, census, type Plan, type Census } from '../atlas/plan.ts'
-import { createWorld } from '../world/scene.ts'
+import { createWorld } from '../world/view.ts'
 import type { Hit } from '../world/input.ts'
 import { shell, legend, timeline, labelIslands, moveLabels } from './hud.ts'
 import { $, esc, t, fileCount, islandName, changeLanguage, download } from './ui.ts'
@@ -87,13 +87,18 @@ function play() {
   timeline(data,state,index,true)
 }
 
+function selection() {
+  if (!pane) return null
+  const lot = pane.file ? map.address.get(pane.file) : map.lots[pane.lot ?? -1]
+  return lot ? { island:lot.island, lot:lot.index } : pane.island!==undefined ? { island:pane.island } : null
+}
+
 function drawPanel() {
   if (!pane) return
   panel.hidden = false
   panel.innerHTML = panelHTML(pane,context())
   document.body.classList.add('panel-open')
-  const lot = pane.file ? map.address.get(pane.file) : map.lots[pane.lot ?? -1]
-  view.select(lot ? { island: lot.island, lot: lot.index } : null)
+  view.select(selection())
 }
 
 function inspect(p: Partial<Panel>={}, focus = false) {
@@ -258,7 +263,7 @@ function toggleView() {
 }
 
 function settings() {
-  dialog(menu(options.night,options.motion,!document.body.classList.contains('no-pins')))
+  dialog(menu(options.night,options.motion,!document.body.classList.contains('no-pins'),view.flat))
 }
 
 async function action(a: string, n = 0, path = '') {
@@ -279,7 +284,14 @@ async function action(a: string, n = 0, path = '') {
     case 'demo': load(demo,'',true); break
     case 'language': changeLanguage(); showHUD(); drawPanel(); break
     case 'labels': document.body.classList.toggle('no-pins'); break
-    case 'motion': options.motion = !options.motion; break
+    case 'motion': view.motion(); break
+    case 'engine': {
+      const before = view.flat
+      view.toggle()
+      toast(view.flat===before ? t('WebGL 暂不可用，继续使用海图','WebGL unavailable. Staying on the chart.') :
+        view.flat ? t('二维海图','Nautical chart') : t('三维群岛','3D islands'))
+      break
+    }
     case 'night': options.night = !options.night; showHUD(); break
     case 'prev': travel(index-1); break
     case 'next': travel(index+1); break
@@ -347,7 +359,7 @@ document.addEventListener('input',e=>{
 })
 
 const shortcuts: Record<string,string> = { '/':'search', ' ':'play', 'n':'night', 'r':'reset', '+':'in',
-  '=':'in', '-':'out', 'h':'fit', '?':'help', '[':'prev', ']':'next' }
+  '=':'in', '-':'out', 'h':'fit', 'm':'engine', '?':'help', '[':'prev', ']':'next' }
 window.addEventListener('keydown',e=>{
   if (modal.open || e.metaKey || e.altKey || e.ctrlKey || e.isComposing) return
   if (e.key === 'Escape') {
@@ -370,7 +382,16 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('resize',()=>{
   if (portrait !== narrow()) {
     portrait = narrow()
-    load(data,prefix,remote,index)
+    map = plan(data,prefix,portrait)
+    frames.clear()
+    state = measure(index)
+    view.setMap(map,state)
+    labelIslands(map,state)
   } else view.resize()
+  const hit = selection()
+  if (hit) {
+    view.select(hit)
+    locate(hit)
+  }
 })
 load()

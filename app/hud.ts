@@ -51,7 +51,7 @@ export function shell(name: string, prefix: string, night: boolean) {
     ${btn('fit','expand',t('显示工具栏','Show controls'),false,'paper reveal')}
   `
   $('.bearing').setAttribute('aria-label',t('重置视角','Reset view'))
-  $('#map').setAttribute('aria-label',t('三维代码群岛。按斜杠键搜索文件。','3D islands. Press slash to find a file.'))
+  $('#map').setAttribute('aria-label',t('代码群岛。按斜杠键搜索文件。','Repository map. Press slash to find a file.'))
   $('#dropzone').textContent = t('松开以生成群岛','Drop to chart your islands')
 }
 

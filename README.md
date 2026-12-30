@@ -56,6 +56,12 @@ Drop the output on the map. This one-shot command checks that the repository is 
 
 Drag to orbit, use the wheel or pinch to zoom, and Shift-drag or move two fingers to pan. The arrow keys rotate, **+ / −** zoom, **[ / ]** step through history and **R** resets the view. Press **?** for the guide.
 
+### A second way to sail
+
+Press **M** to switch between the miniature and the illustrated chart, even with a file open. Both trace the same coastline. The dotted line marks the fleet’s route, computed from the outermost points of the islands with room for docks. If the GPU context disappears, the chart takes over in place.
+
+[![The same repository on a nautical chart with a dotted sailing route](docs/chart.webp)](https://day7post.github.io/git-isles/?view=chart&lang=en)
+
 ## Build it
 
 ```sh

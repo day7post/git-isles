@@ -14,9 +14,13 @@ test('a path never moves between frames or with a change in input order', () => 
   return fc.assert(fc.property(files, files, fc.constantFrom('', 'src/', 'src/test/', '海港/'), (a, b, scope) => {
     const map = plan(voyage(a, b), scope)
     assert.deepEqual(map, plan(voyage(b.slice().reverse(), a.slice().reverse()), scope))
+    const rotated = plan(voyage(a,b),scope,true)
     const paths = new Set([...a, ...b].map(([p]) => p).filter(p => p.startsWith(scope)))
     assert.deepEqual(new Set(map.address.keys()), paths)
     for (const [path, lot] of map.address) {
+      const dest = rotated.address.get(path)!
+      assert.equal(lot.index,dest.index)
+      assert.equal(lot.island,dest.island)
       const key = map.islands[lot.island].key
       assert.ok(key === null || key === (path.slice(scope.length).split('/').length > 1
         ? path.slice(scope.length).split('/')[0] + '/' : ''))

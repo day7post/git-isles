@@ -1,3 +1,4 @@
+import { coast } from '../atlas/coast.ts'
 import { Batch, type V } from './batch.ts'
 import { random, rotate, type Plan, type Island } from '../atlas/plan.ts'
 import { dock, lighthouse, windmill } from './landmarks.ts'
@@ -30,17 +31,12 @@ function tree(b: Batch, x: number, z: number, h: number, k: number) {
 function terrain(b: Batch, isle: Island, dense: boolean) {
   const { x,z,radius:r,level:y,index } = isle
   const rng = random('shore-' + isle.key)
-  const n = 38
-  const phase = rng() * tau, facing = 0.57 + 2.37 * index
+  const { ring,facing } = coast(isle)
+  const n = ring.length
   const shore: V[] = []
   const bands: V[][] = []
   b.at(x,0,z)
-  for (let i=0; i<n; i++) {
-    const a = tau * i/n
-    const variation = 0.34*Math.sin(a*3+phase)+0.2*Math.sin(a*7-phase)+0.27*rng()-0.15
-    const bay = Math.max(0, Math.cos(a-facing))
-    const rad = r + variation*(1-bay**6)
-    const top = r - 0.82 + variation*0.49
+  for (const {a,rad,top} of ring) {
     const v = (len: number, height: number): V => [Math.sin(a)*len,height,Math.cos(a)*len]
     bands.push([v(rad+0.15,-0.28), v(rad,0.09), v(rad-0.13-rng()*0.14,0.2),
       v(top+0.29,0.22+0.1*rng()), v(top+0.17,0.44*y+rng()*0.13),

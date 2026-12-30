@@ -54,6 +54,12 @@ node tools/public.mjs day7post/git-isles voyage.isles.json --recent
 
 拖动旋转，滚轮或双指捏合缩放，按住 Shift 拖动或双指平移。键盘可用方向键旋转，**+ / −** 缩放，**[ / ]** 逐帧查看，**R** 重置视角，**?** 查看帮助。
 
+### 换个视角
+
+按 **M** 在三维群岛和二维海图之间切换，手里的文件和历史位置都会保留。两种视图使用完全相同的海岸线。图中虚线是船队的航线，它沿群岛外缘铺开，和码头保持距离。即便显卡上下文中断，也能在海图上继续浏览。
+
+[![同一份仓库的二维海图，白色虚线标出船队航道](chart.webp)](https://day7post.github.io/git-isles/?view=chart&lang=zh)
+
 ## 本地开发
 
 ```sh

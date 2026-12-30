@@ -4,19 +4,13 @@ import {
   AdditiveBlending, ShaderMaterial, DoubleSide, type Object3D, Sprite, SpriteMaterial, CanvasTexture,
 } from 'three'
 import type { Census, Plan } from '../atlas/plan.ts'
-import { Camera } from './camera.ts'
-import { chart } from './chart.ts'
-import { navigation, pick, type Hit } from './input.ts'
+import type { Camera } from './camera.ts'
+import type { Hit } from './input.ts'
 import { landscape } from './terrain.ts'
 import { village, roofline } from './houses.ts'
 import { ocean } from './ocean.ts'
 import { traffic } from './traffic.ts'
 
-export type Hooks = {
-  tap: (hit: Hit | null) => void
-  hover: (hit: Hit | null, x: number, y: number) => void
-  draw: (camera: Camera) => void
-}
 const day = new Color('#e3f1ff'), moon = new Color('#85acff')
 const warm = new Color('#ffedd2'), cool = new Color('#74afff')
 const pane = new Color('#355061'), gold = new Color('#ffcf72')
@@ -55,20 +49,17 @@ function lightCone() {
   return new Mesh(geometry,material)
 }
 
-export function createWorld(container: HTMLElement, hooks: Hooks) {
-  const canvas = document.createElement('canvas')
-  const params = new URLSearchParams(location.search)
-  const gl = params.get('view') === 'chart' ? null :
-    canvas.getContext('webgl2',{ antialias:true, alpha:false, powerPreference:'high-performance' })
-  if (!gl) return chart(container,hooks)
+export function model(canvas: HTMLCanvasElement, camera: Camera) {
+  const gl = canvas.getContext('webgl2',{ antialias:true, alpha:false, powerPreference:'high-performance' })
+  if (!gl) return null
   const renderer = new WebGLRenderer({ canvas, context:gl, antialias:true })
   renderer.info.autoReset = false
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
   renderer.shadowMap.autoUpdate = false
-  const scene = new Scene(), camera = new Camera()
-  let displayed = 0, dirty = true
-  if (params.has('stats')) {
+  const scene = new Scene()
+  let displayed = 0
+  if (new URLSearchParams(location.search).has('stats')) {
     Object.defineProperty(window,'__THREE_GAME_DIAGNOSTICS__',{ get: () => ({
       renderer: { ...renderer.info.render,...renderer.info.memory,frame:displayed,dpr:renderer.getPixelRatio() }
     }) })
@@ -98,12 +89,9 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
   ring.rotation.x = -Math.PI/2
   pin.rotation.x = Math.PI
   scene.add(sun,sky,shade,ring,pin,beam,beacon)
-  container.append(canvas)
-  const options = { night: false, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches }
   let plan: Plan, state: Census, sea: ReturnType<typeof ocean>, boats: ReturnType<typeof traffic>
   let fan: Mesh | null, land: Object3D[] = [], houses: ReturnType<typeof village>
-  let elapsed = 0, last = 0, growth = 0, dark = 0
-  let selected: Hit | null = null, over: Hit | null = null
+  let elapsed = 0, growth = 0, dark = 0
 
   function remove(objects: Object3D[]) {
     for (const obj of objects) {
@@ -114,19 +102,14 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
 
   function setFrame(next: Census, animate = true) {
     state = next
-    dirty = true
-    growth = animate && options.motion && state.houses.some(h=>h.changed) ? 1 : 0
+    growth = animate && state.houses.some(h=>h.changed) ? 1 : 0
     houses.update(state,growth)
     reflectedRevision = -1
-    selected = over = null
     renderer.shadowMap.needsUpdate = true
   }
 
   function resize() {
-    const { clientWidth: w, clientHeight: h } = container
-    if (!w || !h) return
-    camera.resize(w,h,plan.islands)
-    dirty = true
+    const {width:w,height:h} = camera
     renderer.setPixelRatio(Math.min(devicePixelRatio,w < 760 ? 1.5 : 2))
     renderer.setSize(w,h)
     const scale = Math.min(0.5,860/Math.max(w,h))
@@ -134,6 +117,7 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
   }
 
   function setMap(map: Plan, frame: Census) {
+    if (map===plan) return setFrame(frame,false)
     plan = map
     if (sea) {
       remove(land)
@@ -155,11 +139,9 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
     beacon.position.copy(beam.position)
     scene.add(...land)
     setFrame(frame,false)
-    resize()
   }
 
-  function marker() {
-    const hit = over ?? selected
+  function marker(hit: Hit | null, hover: boolean) {
     const lot = hit?.lot
     ring.visible = pin.visible = lot !== undefined && !!state.houses[lot]?.floors
     if (!ring.visible || lot === undefined) return
@@ -168,7 +150,7 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
     ring.position.set(x,base+0.075,z)
     ring.scale.setScalar(0.79)
     pin.position.set(x,base+roofline(state.houses[lot].floors)+0.81+0.08*Math.sin(elapsed*4),z)
-    outline.color.set(over ? '#fff697' : '#ffbd2d')
+    outline.color.set(hover ? '#fff697' : '#ffbd2d')
   }
 
   // Refresh at 4 Hz for bobbing boats and immediately on view, layout or lighting changes.
@@ -189,18 +171,9 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
     shade.visible = sea.plane.visible = true
   }
 
-  function render(ms: number) {
-    const dt = Math.min(0.1,(ms-last)/1000)
-    last = ms
-    const step = options.motion ? dt : 0
-    const k = options.motion ? 1-Math.exp(-10*dt) : 1
-    elapsed += step
-    const revision = camera.revision
-    camera.update(k)
-    hooks.draw(camera)
-    if (!options.motion && !dirty && !growth && revision === camera.revision && dark === +options.night) return
-    dark = options.motion ? dark+(+options.night-dark)*k : +options.night
-    dirty = false
+  function render(step: number, time: number, light: number, hit: Hit|null, hover: boolean) {
+    elapsed = time
+    dark = light
     renderer.info.reset()
     sky.color.lerpColors(day,moon,dark)
     sky.intensity = 1.55-0.98*dark
@@ -216,31 +189,22 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
     sea.plane.scale.setScalar(Math.max(1,(camera.width/camera.scale+camera.view.span/Math.sin(camera.view.pitch)+12)/640))
     sea.uniforms.time.value = elapsed
     sea.uniforms.night.value = dark
-    fan?.rotateY(step*0.66)
-    boats.animate(elapsed,camera.width/camera.height)
+    if (fan) {
+      fan.rotation.set(Math.PI/2,0.53,0)
+      fan.rotateY(elapsed*0.66)
+    }
+    boats.animate(elapsed,camera.width/camera.height,sea.uniforms.wakes.value)
     if (growth > 0) {
-      growth = options.motion ? Math.max(0,growth-dt*2.7) : 0
+      growth = Math.max(0,growth-step*2.7)
       houses.update(state,growth**3)
       renderer.shadowMap.needsUpdate = true
     }
     reflect()
-    marker()
+    marker(hit,hover)
     renderer.render(scene,camera.lens)
     displayed++
   }
 
-  function locate(x: number,y: number) { return pick(camera,plan,state,x,y) }
-  navigation(canvas,camera,(x,y) => hooks.tap(locate(x,y)),(x,y) => {
-    over = x === undefined ? null : locate(x,y!)
-    dirty = true
-    canvas.style.cursor = over ? 'pointer' : ''
-    hooks.hover(over,x ?? 0,y ?? 0)
-  })
-  function tick(time: number) {
-    if (plan && !document.hidden && time-last > 1000/70) render(time)
-    requestAnimationFrame(tick)
-  }
-  requestAnimationFrame(tick)
   function capture() {
     const copy = document.createElement('canvas')
     const ratio = renderer.getPixelRatio()
@@ -258,7 +222,5 @@ export function createWorld(container: HTMLElement, hooks: Hooks) {
     return copy
   }
 
-  return { camera, renderer, options, setMap, setFrame, resize, capture,
-    select(hit: Hit | null) { selected = hit; dirty = true },
-  }
+  return { canvas, setMap, setFrame, resize, capture, render }
 }

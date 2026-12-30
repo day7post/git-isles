@@ -1,4 +1,4 @@
-import { CanvasTexture, Mesh, PlaneGeometry, ShaderMaterial, type Texture } from 'three'
+import { CanvasTexture, Mesh, PlaneGeometry, ShaderMaterial, Vector4, type Texture } from 'three'
 import type { V } from './batch.ts'
 
 // Paint the distance bands once. Each water fragment then takes a single lookup,
@@ -35,7 +35,7 @@ function shoals(shores: V[][]) {
 export function ocean(shores: V[][], mirror: Texture) {
   const { map, extent } = shoals(shores)
   const uniforms = { mirror: { value: mirror }, reef: { value: map }, width: { value: 2*extent },
-    time: { value: 0 }, night: { value: 0 } }
+    time: { value: 0 }, night: { value: 0 }, wakes:{value:Array.from({length:3},()=>new Vector4())} }
   const surface = new ShaderMaterial({
     uniforms,
     vertexShader: `
@@ -50,6 +50,7 @@ export function ocean(shores: V[][], mirror: Texture) {
     fragmentShader: `
       uniform sampler2D reef, mirror;
       uniform float time, night, width;
+      uniform vec4 wakes[3];
       varying vec2 sea;
       varying vec2 screen;
       float hash(vec2 p) {
@@ -74,6 +75,19 @@ export function ocean(shores: V[][], mirror: Texture) {
         float surf = 0.865 + 0.056*sin(t*2.7+3.*swell);
         float foam = smoothstep(surf-0.013,surf,coast) * (1.-smoothstep(surf+0.025,surf+0.064,coast));
         foam += smoothstep(.956,1.,coast);
+        // In boat coordinates the bow splits a narrow V of broken foam.
+        for (int i=0; i<3; i++) {
+          vec4 boat = wakes[i];
+          vec2 offset = sea-boat.xy;
+          if (dot(offset,offset)<16.) {
+            float back = 0.95-dot(offset,boat.zw);
+            float side = abs(dot(offset,vec2(boat.w,-boat.z)));
+            float trail = abs(side-(0.08+back*0.29+0.09*(ripples-.5)));
+            float crest = (1.-smoothstep(.018,.12,trail))*smoothstep(-.05,.3,back);
+            crest += .47*(1.-smoothstep(.02,.36,side))*smoothstep(1.65,2.2,back);
+            foam += crest * (1.-smoothstep(.8,4.5,back)) * (.52+.88*ripples);
+          }
+        }
         float lagoon = smoothstep(0.,0.92,coast + 0.18*(swell-0.5));
         vec3 deep = mix(vec3(0.028,0.431,0.708),vec3(0.267,0.824,0.878),
           clamp(0.45+0.41*screen.y+0.48*(cloud-0.5),0.,1.));
